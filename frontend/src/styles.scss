@@ -1,96 +1,114 @@
-// 1. Purple Dark Theme (Current)
+// Design tokens (moodify, dark)
 :root {
-  --background: #1A1A24;
-  --secondary: #24242F;
-  --accent: #6555DF;
-  --accent-hover: #7C6EEB;
-  --text: #E4E4E9;
-}
-.theme-purple-dark {
-  --background: #1A1A24;
-  --secondary: #24242F;
-  --accent: #6555DF;
-  --accent-hover: #7C6EEB;
-  --text: #E4E4E9;
+  --bg: #0F1014;
+  --surface: #181A20;
+  --surface-2: #13151A;
+  --border: #2A2D36;
+  --line: #1F2128;
+  --track: #262932;
+  --text: #F1F1F3;
+  --text-soft: #C9CBD2;
+  --muted: #A0A4AE;
+  --faint: #8B8F99;
+  --accent: #C5F25A;
+  --accent-hover: #E0FF9A;
+  --accent-soft: #2B2F1E;
+
+  // Layout: 8pt grid
+  --gutter: clamp(16px, 3vw, 32px);
+  --radius: 16px;
+  --radius-sm: 10px;
+
+  // Type scale (Tailwind steps): 12 / 14 / 16 / 20 / 24 / 30 / 36
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 24px;
+  --fs-2xl: 30px;
+  --fs-3xl: 36px;
+
+  // aliases for older components (profile, music profile)
+  --background: var(--bg);
+  --secondary: var(--surface);
+  --text-muted: var(--muted);
 }
 
-// 2. Midnight Groove Theme
-.theme-midnight-groove {
-  --background: #0F1123;
-  --secondary: #1E213A;
-  --accent: #FF2E63;
-  --accent-hover: #FF5A85;
-  --text: #EEEEEE;
-}
-
-// 3. Deep Ocean Theme
-.theme-deep-ocean {
-  --background: #0F2027;
-  --secondary: #203A43;
-  --accent: #00B4DB;
-  --accent-hover: #0ED2F7;
-  --text: #E0E0E0;
-}
-
-// 4. Neon Nights Theme
-.theme-neon-nights {
-  --background: #0B0C10;
-  --secondary: #1F2833;
-  --accent: #66FCF1;
-  --accent-hover: #45A29E;
-  --text: #C5C6C7;
-}
-
-// 5. Synthwave Theme
-.theme-synthwave {
-  --background: #170F2B;
-  --secondary: #251A41;
-  --accent: #E637BF;
-  --accent-hover: #FF57D8;
-  --text: #F8E9F0;
-}
-
-// 6. Dark Forest Theme
-.theme-dark-forest {
-  --background: #121B13;
-  --secondary: #1D2A1F;
-  --accent: #49A078;
-  --accent-hover: #58B087;
-  --text: #DCE1DE;
-}
-
-// 7. Smooth Charcoal Theme
-.theme-smooth-charcoal {
-  --background: #19191B;
-  --secondary: #27272B;
-  --accent: #E68E36;
-  --accent-hover: #F5A35A;
-  --text: #F3F3F7;
-}
-
-// 8. Dark Spotify-inspired Theme
-.theme-spotify-dark {
-  --background: #121212;
-  --secondary: #212121;
-  --accent: #1DB954;
-  --accent-hover: #1ED760;
-  --text: #FFFFFF;
-}
-
-// 9. Dark Cherry Theme
-.theme-dark-cherry {
-  --background: #1B1B1E;
-  --secondary: #2B2B30;
-  --accent: #A4303F;
-  --accent-hover: #C13A4E;
-  --text: #F0F0F2;
-}
-
-// Base styles
 body {
   min-height: 100vh;
-  background-color: var(--background);
   margin: 0;
-  padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); }
+h1, h2, h3, p { margin: 0; }
+
+// Shared building blocks
+.page { max-width: 1440px; margin: 0 auto; padding-inline: var(--gutter); }
+.page-title { font-size: var(--fs-2xl); line-height: 1.2; }
+.display { font-family: 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); font-size: 13px; }
+.accent { color: var(--accent); }
+.ellipsis { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.section-title { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
+.head-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+.pill-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; padding: 0 18px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: transparent; color: var(--text);
+  font: inherit; font-weight: 500; cursor: pointer;
+  &:hover { color: var(--text); border-color: #3A3E49; }
+  &.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  &.primary:hover { background: var(--accent-hover); }
+  &.lg { min-height: 48px; padding: 0 24px; font-size: var(--fs-base); }
+  &:disabled { color: var(--faint); cursor: not-allowed; }
+}
+
+.soon {
+  font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+}
+
+// Segmented control (time range)
+.seg {
+  display: flex; padding: 4px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  button {
+    min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--text-soft);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    &.on { background: var(--accent); color: var(--bg); }
+  }
+}
+
+// Horizontal bar (mood, genres)
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden;
+  > span { display: block; height: 100%; border-radius: inherit; }
+}
+.bar-list { display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+.bar-row {
+  display: grid; grid-template-columns: 110px minmax(0, 1fr) 64px; align-items: center; gap: 12px;
+  > :first-child { display: flex; align-items: center; gap: 8px; color: var(--text-soft); }
+  > :last-child { text-align: right; font-size: 13px; color: var(--muted); }
+}
+.dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+// Round avatar with initial fallback
+.avatar {
+  border-radius: 50%; object-fit: cover; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #8C9AFF; color: var(--bg); font-weight: 700;
 }

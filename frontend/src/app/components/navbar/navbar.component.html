@@ -1,62 +1,39 @@
-<nav class="navbar navbar-expand-lg navbar-dark">
-  <!--Brand-->
-  <a class="navbar-brand" href="/home">
-    <img src="assets/logo.svg" alt="MeloMix Logo">
-    <span class="brand-name">&nbsp;MeloMix</span>
-  </a>
-  <!--Toggle Button TODO-->
-  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
-          aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-    <span class="navbar-toggler-icon"></span>
-  </button>
-  <!--Buttons-->
-  <div class="collapse navbar-collapse justify-content-end">
-    <ul class="navbar-nav mr-auto">
-      <!--Themes-->
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle" id="navbarDropdown" role="button" data-bs-toggle="dropdown"
-           aria-expanded="false"> Themes </a>
-        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-          <li><a class="dropdown-item" (click)="changeTheme('theme-purple-dark')">Purple Dark</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-midnight-groove')">Midnight Groove</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-deep-ocean')">Deep Ocean</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-neon-lights')">Neon Lights</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-synthwave')">Synthwave</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-dark-forest')">Dark Forest</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-smooth-charcoal')">Smooth Charcoal</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-spotify-dark')">Spotify Dark</a></li>
-          <li><a class="dropdown-item" href="#" (click)="changeTheme('theme-dark-cherry')">Dark Cherry</a></li>
-        </ul>
-      </li>
-      <!-- If not signed in: -->
-      <!--Features-->
-      <li *ngIf="!signedIn" class="nav-item">
-        <a class="nav-link" href="/features">Features</a>
-      </li>
-      <!--Sign in-->
-      <li *ngIf="!signedIn" class="nav-item">
-        <a class="nav-link action-btn" href="http://127.0.0.1:8080/api/v1/oauth2/authorization/spotify">Sign in</a>
-      </li>
-      <!-- If signed in: -->
-      <li *ngIf="signedIn" class="nav-item">
-        <a class="nav-link" href="/home">Home</a>
-      </li>
-      <li *ngIf="signedIn" class="nav-item">
-        <a class="nav-link" href="/stats">Stats</a>
-      </li>
-      <li *ngIf="signedIn" class="nav-item">
-        <a class="nav-link" href="/musicprofile">Music Profile</a>
-      </li>
-      <li *ngIf="signedIn" class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle" id="navbarDropdown2" role="button" data-bs-toggle="dropdown"
-           aria-expanded="false"><i class="bi bi-person-circle"></i>&nbsp;{{username}}</a>
-        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-          <li><a class="dropdown-item" href="/profile">Profile</a></li>
-          <li><a class="dropdown-item" href="#">Settings</a></li>
-          <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="http://127.0.0.1:8080/api/v1/logout">Logout</a></li>
-        </ul>
-      </li>
-    </ul>
+<nav [class.signed-in]="signedIn">
+  <div class="nav-inner">
+    <div class="nav-left">
+      <a class="brand display" [routerLink]="signedIn ? '/home' : '/'">
+        <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="2" y="12" width="4" height="8" rx="2"/><rect x="9" y="6" width="4" height="16" rx="2"/>
+          <rect x="16" y="9" width="4" height="10" rx="2"/><rect x="23" y="4" width="4" height="20" rx="2"/>
+        </svg>
+        moodify
+      </a>
+      <div *ngIf="signedIn" class="links">
+        <a routerLink="/home" routerLinkActive="active">Home</a>
+        <a routerLink="/stats" routerLinkActive="active">Statistics</a>
+        <span class="link-disabled" aria-disabled="true">Playlists per Prompt <span class="soon">Soon</span></span>
+        <a routerLink="/musicprofile" routerLinkActive="active">Your Music Profile <span class="soon">Soon</span></a>
+      </div>
+    </div>
+
+    <div *ngIf="!signedIn" class="links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a class="pill-btn" [href]="loginUrl">Log in</a>
+    </div>
+
+    <div *ngIf="signedIn" class="profile">
+      <button type="button" class="profile-btn" (click)="menuOpen = !menuOpen"
+              [attr.aria-expanded]="menuOpen" aria-label="Open profile menu">
+        <img *ngIf="avatarUrl; else initial" class="avatar" [src]="avatarUrl" alt="">
+        <ng-template #initial><span class="avatar">{{ username.charAt(0).toUpperCase() }}</span></ng-template>
+        <span>{{ username }}</span>
+        <i class="bi bi-chevron-down"></i>
+      </button>
+      <div *ngIf="menuOpen" class="menu" (click)="menuOpen = false">
+        <a routerLink="/profile">Profile</a>
+        <a [href]="logoutUrl">Log out</a>
+      </div>
+    </div>
   </div>
 </nav>

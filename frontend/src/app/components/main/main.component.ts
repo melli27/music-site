@@ -1,15 +1,27 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
-import { MiniPlayerComponent } from '../mini-player/mini-player.component';
-import {SpotifyUser} from '../../dtos/SpotifyUser';
-import {UserProfileService} from '../../services/spotify/user/user-profile.service';
-import { SpotifyService } from "../../services/spotify/spotify.service";
-import {StatsService} from '../../services/spotify/stats/stats.service';
-import { CommonModule } from "@angular/common";
+import {Component, OnInit, ViewChild} from '@angular/core';
+import {CommonModule} from '@angular/common';
 import {RouterLink} from '@angular/router';
+import {MiniPlayerComponent} from '../mini-player/mini-player.component';
+import {SpotifyUser} from '../../dtos/SpotifyUser';
+import {SpotifyService} from '../../services/spotify/spotify.service';
+import {StatsService} from '../../services/spotify/stats/stats.service';
 import {PlayHistoryItem} from '../../dtos/BaseDtos';
 import {RecentTracks} from '../../dtos/RecentTracks';
-import {Playlist} from '../../dtos/Playlist';
+import {TopItems} from '../../dtos/TopItems';
+import {Artist} from '../../dtos/Artist';
+import {Track} from '../../dtos/Track';
+import {TimeRange} from '../../dtos/TimeRange';
+import {RECENT_MOOD} from '../../mocks/mood.mock';
+import {COVER_COLORS, imageUrl} from '../../utils/spotify';
 
+interface QuickStat {
+  label: string;
+  value: string;
+  image: string | null;
+  round?: boolean;
+}
+
+/** Home page for logged in users. */
 @Component({
   selector: 'app-main',
   standalone: true,
@@ -19,38 +31,41 @@ import {Playlist} from '../../dtos/Playlist';
 })
 export class MainComponent implements OnInit {
 
-  @ViewChild(MiniPlayerComponent, { static: true }) player!: MiniPlayerComponent;
+  @ViewChild(MiniPlayerComponent, {static: true}) player!: MiniPlayerComponent;
 
-  spotifyUser!: SpotifyUser;
+  readonly mood = RECENT_MOOD; // TODO replace with analysis of the last played tracks
+  readonly colors = COVER_COLORS;
+  readonly imageUrl = imageUrl;
+  readonly lastLogin = new Date(); // TODO mock until the backend stores the last login
+
+  userName = '';
+  avatarUrl: string | null = null;
+
   // Index of the clicked card (not the URI), so duplicates of the same song aren't all highlighted
   activeIndex: number | null = null;
   isPlaying = false;
   recentTracks: PlayHistoryItem[] = [];
-  playlists: Playlist[] = [];
-  playlistTotal = 0;
   recentLoading = true;
-  playlistsLoading = true;
   recentError = false;
-  playlistsError = false;
 
-  constructor(private userProfileService: UserProfileService,
-              private spotifyService: SpotifyService,
+  quick: QuickStat[] = [
+    {label: 'Top artist', value: '–', image: null, round: true},
+    {label: 'Top track', value: '–', image: null},
+    {label: 'Top genre', value: '–', image: null}
+  ];
+
+  constructor(private spotifyService: SpotifyService,
               private statsService: StatsService) {}
 
   ngOnInit() {
     this.getUserProfile();
     this.getRecentTracks();
-    this.getPlaylists();
-  }
-
-  trackUri(item: PlayHistoryItem): string | null {
-    const track = item.track;
-    if (!track) return null;
-    return track.uri || (track.id ? `spotify:track:${track.id}` : null);
+    this.getMonthStats();
   }
 
   playTrack(item: PlayHistoryItem, index: number) {
-    const uri = this.trackUri(item);
+    const track = item.track;
+    const uri = track?.uri || (track?.id ? `spotify:track:${track.id}` : null);
     if (!uri) return;
 
     // Same card clicked again -> pause / resume
@@ -58,7 +73,6 @@ export class MainComponent implements OnInit {
       this.player.toggle();
       return;
     }
-
     this.activeIndex = index;
     this.player.play(uri);
   }
@@ -67,17 +81,17 @@ export class MainComponent implements OnInit {
     this.activeIndex = null;
   }
 
-    //TODO store profile in service to avoid multiple calls
-    getUserProfile() {
-      this.spotifyService.userProfile().subscribe({
-        next: (user) => {
-          this.spotifyUser = user as SpotifyUser;
-        },
-        error: (error) => {
-          console.error(error);
-        }
-      })
-    }
+  //TODO store profile in service to avoid multiple calls
+  getUserProfile() {
+    this.spotifyService.userProfile().subscribe({
+      next: (data) => {
+        const user = data as SpotifyUser;
+        this.userName = user.display_name ?? '';
+        this.avatarUrl = imageUrl(user.images, 84);
+      },
+      error: (error) => console.error(error)
+    });
+  }
 
   getRecentTracks() {
     this.statsService.getRecentTracks(10, 0, 0).subscribe({
@@ -93,18 +107,31 @@ export class MainComponent implements OnInit {
     });
   }
 
-  getPlaylists() {
-    this.spotifyService.getPlaylists(4).subscribe({
+  /** Top artist, track and genre of the last 4 weeks. */
+  getMonthStats() {
+    this.statsService.getTopArtists(5, 0, TimeRange.SHORT_TERM).subscribe({
       next: (data) => {
-        this.playlists = data.items ?? [];
-        this.playlistTotal = data.total;
-        this.playlistsLoading = false;
+        const artists = (data as TopItems<Artist>)?.items ?? [];
+        if (artists[0]) {
+          this.quick[0] = {...this.quick[0], value: artists[0].name, image: imageUrl(artists[0].images, 56)};
+        }
+        const counts = new Map<string, number>();
+        artists.flatMap(a => a.genres ?? []).forEach(g => counts.set(g, (counts.get(g) ?? 0) + 1));
+        const topGenre = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (topGenre) {
+          this.quick[2] = {...this.quick[2], value: topGenre};
+        }
       },
-      error: (error) => {
-        console.error(error);
-        this.playlistsError = true;
-        this.playlistsLoading = false;
-      }
+      error: (error) => console.error(error)
+    });
+    this.statsService.getTopTracks(1, 0, TimeRange.SHORT_TERM).subscribe({
+      next: (data) => {
+        const track = (data as TopItems<Track>)?.items?.[0];
+        if (track) {
+          this.quick[1] = {...this.quick[1], value: track.name, image: imageUrl(track.album?.images, 56)};
+        }
+      },
+      error: (error) => console.error(error)
     });
   }
 
@@ -112,25 +139,13 @@ export class MainComponent implements OnInit {
     return (item.track?.artists ?? []).map(a => a.name).join(', ');
   }
 
-  // Smallest image that is still at least minSize px, so we don't load huge covers.
-  imageUrl(images: { url: string; width: number | null }[] | null | undefined, minSize = 0): string | null {
-    if (!images || images.length === 0) {
-      return null;
-    }
-    const sorted = [...images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
-    return (sorted.find(i => (i.width ?? 0) >= minSize) ?? sorted[sorted.length - 1]).url;
-  }
-
   timeAgo(playedAt: string | null | undefined): string {
-    if (!playedAt) {
-      return '';
-    }
+    if (!playedAt) return '';
     const minutes = Math.floor((Date.now() - new Date(playedAt).getTime()) / 60000);
     if (minutes < 1) return 'just now';
     if (minutes < 60) return `${minutes} min ago`;
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} h ago`;
-    const days = Math.floor(hours / 24);
-    return `${days} d ago`;
+    if (hours < 24) return `${hours} hr ago`;
+    return `${Math.floor(hours / 24)} d ago`;
   }
 }

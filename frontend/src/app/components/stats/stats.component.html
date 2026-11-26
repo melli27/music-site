@@ -1,263 +1,79 @@
-<div class="statistics-container">
-  <!-- Page Header -->
-  <section class="stats-header-section">
-    <div class="container">
-      <h1 class="stats-title">Your Music <span class="accent-text">Statistics</span></h1>
-      <p class="stats-description">
-        Discover insights about your music taste, favorite artists, and listening patterns.
-      </p>
+<main class="page stats">
+  <header class="stats-head">
+    <div>
+      <h1 class="display">Your statistics</h1>
+      <p class="muted">{{ currentRange().text }}</p>
     </div>
-  </section>
+    <div class="seg" role="group" aria-label="Time range">
+      <button type="button" *ngFor="let r of ranges" [class.on]="range() === r.value"
+              [attr.aria-pressed]="range() === r.value" (click)="setRange(r.value)">{{ r.label }}</button>
+    </div>
+  </header>
 
-  <!-- Overview Cards -->
-  <section class="stats-overview-section">
-    <div class="container">
-      <div class="stats-cards-container row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
-        <div class="col">
-          <div class="stats-card">
-            <div class="stats-card-icon">
-              <i class="bi bi-music-note"></i>
-            </div>
-            <div class="stats-card-content">
-              <h3 class="stats-card-title">Top Genre</h3>
-              <p class="stats-card-value">{{sortedGenres?.at(0)?.genre}}</p>
-            </div>
-          </div>
+  <!-- Top artists -->
+  <section class="panel">
+    <h2 class="section-title title">Top artists</h2>
+    <div class="artists">
+      <div class="artist" *ngFor="let a of topFive(); let i = index">
+        <div class="artist-img" [style.background]="colors[i % colors.length]">
+          <img *ngIf="imageUrl(a.images, 150) as img" [src]="img" [alt]="a.name" loading="lazy">
+          <span class="rank display">{{ i + 1 }}</span>
         </div>
-        <div class="col">
-          <div class="stats-card">
-            <div class="stats-card-icon">
-              <i class="bi bi-person"></i>
-            </div>
-            <div class="stats-card-content">
-              <h3 class="stats-card-title">Top Artist</h3>
-              <p class="stats-card-value">{{topArtist}}</p>
-            </div>
-          </div>
-        </div>
-        <div class="col">
-          <div class="stats-card">
-            <div class="stats-card-icon">
-              <i class="bi bi-emoji-smile"></i>
-            </div>
-            <div class="stats-card-content">
-              <h3 class="stats-card-title">Mood</h3>
-              <p class="stats-card-value">Energetic</p>
-            </div>
-          </div>
-        </div>
-        <div class="col">
-          <div class="stats-card">
-            <div class="stats-card-icon">
-              <i class="bi bi-soundwave"></i>
-            </div>
-            <div class="stats-card-content">
-              <h3 class="stats-card-title">Energy Level</h3>
-              <p class="stats-card-value">High</p>
-            </div>
-          </div>
-        </div>
+        <p class="name">{{ a.name }}</p>
+        <p class="faint">{{ a.genres[0] }}</p>
       </div>
     </div>
   </section>
 
-  <!-- Main Statistics Content -->
-  <section class="stats-main-section">
-    <div class="container">
-      <div class="row g-4">
-        <!-- Top Artists -->
-        <div class="col-lg-6">
-          <div class="stats-panel">
-            <div class="stats-panel-header">
-              <h2 class="stats-panel-title">Top Artists</h2>
-              <div class="stats-panel-actions">
-                <select class="stats-timeframe-select form-select"
-                        (change)="getTopArtists($any($event.target).value)">
-                  <option [value]="TimeRange.SHORT_TERM">Last 4 Weeks</option>
-                  <option [value]="TimeRange.MEDIUM_TERM" selected>Last 6 Months</option>
-                  <option [value]="TimeRange.LONG_TERM">All Time</option>
-                </select>
-              </div>
-            </div>
-            <div class="stats-panel-content">
-              <ul class="stats-list list-unstyled">
-                @for (artist of visibleArtists(); track artist.id; let i = $index) {
-                  <li class="stats-list-item">
-                    <div class="stats-rank">{{ artistPage() * PAGE_SIZE + i + 1 }}</div>
-                    <div class="stats-item-image">
-                      <img [src]="artist.images[0]?.url" [alt]="artist.name" class="stats-artist-image" loading="lazy">
-                    </div>
-                    <div class="stats-item-info">
-                      <h4 class="stats-item-name">{{ artist.name }}</h4>
-                      <p class="stats-item-meta">{{ artistGenres().get(artist.id) }}</p>
-                    </div>
-                  </li>
-                }
-              </ul>
-              @if (artistPageCount() > 1) {
-                <div class="stats-pager">
-                  <button type="button" class="stats-pager-btn" aria-label="Previous page"
-                          [disabled]="artistPage() === 0"
-                          (click)="changePage(artistPage, artistPageCount(), -1)">
-                    <i class="bi bi-chevron-left"></i>
-                  </button>
-                  <span class="stats-pager-label">{{ artistPage() + 1 }} / {{ artistPageCount() }}</span>
-                  <button type="button" class="stats-pager-btn" aria-label="Next page"
-                          [disabled]="artistPage() === artistPageCount() - 1"
-                          (click)="changePage(artistPage, artistPageCount(), 1)">
-                    <i class="bi bi-chevron-right"></i>
-                  </button>
-                </div>
-              }
-            </div>
-          </div>
-        </div>
+  <div class="split">
+    <!-- Top tracks -->
+    <section class="panel tracks">
+      <h2 class="section-title">Top tracks</h2>
+      <ol>
+        <li *ngFor="let t of tracks(); let i = index">
+          <span class="display rank">{{ i + 1 }}</span>
+          <span class="cover" [style.background]="colors[i % colors.length]">
+            <img *ngIf="imageUrl(t.album?.images, 48) as img" [src]="img" alt="" loading="lazy">
+          </span>
+          <span class="info">
+            <span class="ellipsis title">{{ t.name }}</span>
+            <span class="ellipsis muted">{{ artistNames(t) }}</span>
+          </span>
+          <button type="button" class="play" (click)="playTrack(t)"
+                  [attr.aria-label]="(activeId === t.id && isPlaying ? 'Pause ' : 'Play ') + t.name">
+            <i class="bi" [ngClass]="activeId === t.id && isPlaying ? 'bi-pause-fill' : 'bi-play-fill'"></i>
+          </button>
+        </li>
+      </ol>
+    </section>
 
-        <!-- Top Tracks -->
-        <div class="col-lg-6">
-          <div class="stats-panel">
-            <div class="stats-panel-header">
-              <h2 class="stats-panel-title">Top Tracks</h2>
-              <div class="stats-panel-actions">
-                <select class="stats-timeframe-select form-select"
-                        (change)="getTopTracks($any($event.target).value)">
-                  <option [value]="TimeRange.SHORT_TERM">Last 4 Weeks</option>
-                  <option [value]="TimeRange.MEDIUM_TERM" selected>Last 6 Months</option>
-                  <option [value]="TimeRange.LONG_TERM">All Time</option>
-                </select>
-              </div>
-            </div>
-            <div class="stats-panel-content">
-              <ul class="stats-list list-unstyled">
-                @for (track of visibleTracks(); track track.id; let i = $index) {
-                  <li class="stats-list-item">
-                    <div class="stats-rank">{{ trackPage() * PAGE_SIZE + i + 1 }}</div>
-                    <div class="stats-item-image">
-                      <img [src]="track.album.images[0]?.url" alt="Track Cover" class="stats-track-image" loading="lazy">
-                    </div>
-                    <div class="stats-item-info">
-                      <h4 class="stats-item-name">{{ track.name }}</h4>
-                      <p class="stats-item-meta">
-                        @for (artist of track.artists; track artist.id; let last = $last) {
-                          <span>{{ artist.name }}{{ last ? '' : ', ' }}</span>
-                        }
-                      </p>
-                    </div>
-                  </li>
-                }
-              </ul>
-              @if (trackPageCount() > 1) {
-                <div class="stats-pager">
-                  <button type="button" class="stats-pager-btn" aria-label="Previous page"
-                          [disabled]="trackPage() === 0"
-                          (click)="changePage(trackPage, trackPageCount(), -1)">
-                    <i class="bi bi-chevron-left"></i>
-                  </button>
-                  <span class="stats-pager-label">{{ trackPage() + 1 }} / {{ trackPageCount() }}</span>
-                  <button type="button" class="stats-pager-btn" aria-label="Next page"
-                          [disabled]="trackPage() === trackPageCount() - 1"
-                          (click)="changePage(trackPage, trackPageCount(), 1)">
-                    <i class="bi bi-chevron-right"></i>
-                  </button>
-                </div>
-              }
-            </div>
-          </div>
-        </div>
+    <!-- Top genres -->
+    <section class="panel genres">
+      <h2 class="section-title">Top genres</h2>
+      <p class="faint sub">Share of your top artists</p>
+      <p *ngIf="genres().length === 0" class="muted">No genre data available.</p>
+      <div class="genre" *ngFor="let g of genres(); let first = first">
+        <div class="genre-label"><span>{{ g.name }}</span><span class="muted">{{ g.percent }} %</span></div>
+        <div class="bar"><span [style.width.%]="g.width" [style.background]="first ? 'var(--accent)' : '#5B6070'"></span></div>
       </div>
+    </section>
+  </div>
 
-      <!-- Genre Distribution -->
-      <div class="row mt-lg g-4">
-
-        <!-- Mood Analysis -->
-        <div class="col-lg-6">
-          <div class="stats-panel">
-            <div class="stats-panel-header">
-              <h2 class="stats-panel-title">Mood Analysis</h2>
-            </div>
-            <div class="stats-panel-content">
-              <div class="stats-chart-container">
-                <div class="stats-chart-placeholder">
-                  <div class="mood-analysis">
-                    <div class="mood-item">
-                      <div class="mood-gauge">
-                        <div class="mood-gauge-fill" style="height: 75%;"></div>
-                      </div>
-                      <div class="mood-label">Energy</div>
-                    </div>
-                    <div class="mood-item">
-                      <div class="mood-gauge">
-                        <div class="mood-gauge-fill" style="height: 60%;"></div>
-                      </div>
-                      <div class="mood-label">Danceability</div>
-                    </div>
-                    <div class="mood-item">
-                      <div class="mood-gauge">
-                        <div class="mood-gauge-fill" style="height: 45%;"></div>
-                      </div>
-                      <div class="mood-label">Positivity</div>
-                    </div>
-                    <div class="mood-item">
-                      <div class="mood-gauge">
-                        <div class="mood-gauge-fill" style="height: 30%;"></div>
-                      </div>
-                      <div class="mood-label">Acousticness</div>
-                    </div>
-                    <div class="mood-item">
-                      <div class="mood-gauge">
-                        <div class="mood-gauge-fill" style="height: 80%;"></div>
-                      </div>
-                      <div class="mood-label">Tempo</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Top Genres -->
-        <div class="col-lg-6">
-          <div class="stats-panel">
-            <div class="stats-panel-header">
-              <h2 class="stats-panel-title">Top Genres</h2>
-              <span class="stats-panel-subtitle">Based on your top 5 artists of all time</span>
-            </div>
-            <div class="stats-panel-content">
-              <div class="stats-chart-container">
-                <ul *ngIf="genreBars.length > 0" class="genre-chart">
-                  <li class="genre-chart-row" *ngFor="let g of genreBars"
-                      [title]="g.count + ' of ' + GENRE_ARTIST_COUNT + ' top artists'">
-                    <span class="genre-chart-label">{{ g.genre }}</span>
-                    <span class="genre-chart-track">
-                      <span class="genre-chart-bar" [style.width.%]="g.width"></span>
-                    </span>
-                    <span class="genre-chart-value">{{ g.count }}</span>
-                  </li>
-                </ul>
-                <div *ngIf="genreBars.length === 0" class="stats-chart-placeholder">
-                  <p class="stats-item-meta">No genre data available.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+  <!-- Mood analysis -->
+  <section class="panel">
+    <div class="head-row">
+      <h2 class="section-title">Mood analysis</h2>
+      <span class="faint">from your top tracks · sample data</span>
+    </div>
+    <p class="display mood-name">{{ mood().label }}</p>
+    <div class="mood-grid">
+      <div class="mood-card" *ngFor="let m of mood().bars">
+        <div class="mood-label"><span class="dot" [style.background]="m.color"></span>{{ m.label }}</div>
+        <p class="display value">{{ m.value }}<span> / 100</span></p>
+        <div class="bar"><span [style.width.%]="m.value" [style.background]="m.color"></span></div>
       </div>
     </div>
   </section>
+</main>
 
-  <!-- Call to Action -->
-  <section class="cta-section">
-    <div class="container">
-      <div class="cta-card">
-        <h2 class="cta-title">Want to discover more about your music taste?</h2>
-        <p class="cta-description">
-          Create personalized playlists based on your stats and expand your musical horizons.
-        </p>
-        <a href="#" class="btn btn-primary btn-lg">
-          <i class="bi bi-music-note-list"></i> Create Smart Playlist
-        </a>
-      </div>
-    </div>
-  </section>
-</div>
+<app-mini-player (playingChange)="isPlaying = $event" (closed)="activeId = null"></app-mini-player>
