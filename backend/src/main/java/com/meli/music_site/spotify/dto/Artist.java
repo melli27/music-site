@@ -1,19 +1,23 @@
-package com.meli.music_site.response_dtos;
+package com.meli.music_site.spotify.dto;
 
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-@Data
-public class Artist {
-    private ExternalUrls external_urls;
-    private Followers followers;
-    private List<String> genres;
-    private String href;
-    private String id;
-    private List<Image> images;
-    private String name;
-    private int popularity;
-    private String type;
-    private String uri;
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record Artist(
+        ExternalUrls externalUrls,
+        Followers followers,
+        List<String> genres,
+        String href,
+        String id,
+        List<Image> images,
+        String name,
+        Integer popularity,
+        String type,
+        String uri
+) {
 }

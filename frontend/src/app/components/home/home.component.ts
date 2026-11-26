@@ -1,7 +1,7 @@
 import {Component} from '@angular/core';
 import {NgClass, NgFor, NgIf} from '@angular/common';
-import {LOGIN_URL} from '../../services/auth/auth.service';
-import {RECENT_MOOD} from '../../mocks/mood.mock';
+import {LOGIN_URL} from '../../config';
+import {SAMPLE_MOOD} from '../../mocks/mood.mock';
 
 /** Landing page for users that are not logged in. */
 @Component({
@@ -14,12 +14,12 @@ import {RECENT_MOOD} from '../../mocks/mood.mock';
 export class HomeComponent {
 
   readonly loginUrl = LOGIN_URL;
-  readonly mood = RECENT_MOOD;
+  readonly mood = SAMPLE_MOOD;
 
   readonly sampleArtists = [
-    {name: 'Khruangbin', color: '#E8B04B'},
-    {name: 'Little Simz', color: '#8C9AFF'},
-    {name: 'Bon Iver', color: '#4FD1C5'}
+    {name: 'Olivia Rodrigo', image: 'assets/Olivia.jpg'},
+    {name: 'Billie Eilish', image: 'assets/billie.jpg'},
+    {name: 'Lady Gaga', image: 'assets/ladygaga.jpg'}
   ];
 
   readonly features = [
@@ -27,7 +27,7 @@ export class HomeComponent {
     {title: 'Top artists and tracks', text: 'Who and what is on top for you, for any time range.', icon: 'bi-graph-up'},
     {title: 'Mood analysis', text: 'How energetic, upbeat or calm your listening is right now.', icon: 'bi-speedometer2'},
     {title: 'Your music profile', text: 'An AI describes your taste based on your artists, tracks and genres.', icon: 'bi-stars', soon: true},
-    {title: 'Playlists per prompt', text: 'Type “Jazz for Saturday night, 130 BPM” and get a ready-made playlist.', icon: 'bi-list-stars', soon: true}
+    {title: 'Playlists per prompt', text: 'Type Techno for Saturday night, 130 BPM” and get a ready-made playlist.', icon: 'bi-list-stars', soon: true}
   ];
 
   readonly steps = [

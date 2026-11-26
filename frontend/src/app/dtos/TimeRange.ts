@@ -1,4 +1,3 @@
-// enums.ts
 export enum TimeRange {
   SHORT_TERM = 'short_term',
   MEDIUM_TERM = 'medium_term',

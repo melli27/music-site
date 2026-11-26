@@ -1,32 +1,33 @@
-package com.meli.music_site.response_dtos;
+package com.meli.music_site.spotify.dto;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
-import lombok.Data;
 
 import java.util.List;
 
-@Data
-public class Playlist {
-    private String id;
-    private String name;
-    private String description;
-    private List<Image> images;
-    private ExternalUrls external_urls;
-    private Owner owner;
-    // Spotify renamed "tracks" to "items" on playlist objects; accept both.
-    @JsonAlias({"tracks", "items"})
-    private TracksRef tracks;
-    private String uri;
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record Playlist(
+        String id,
+        String name,
+        String description,
+        List<Image> images,
+        ExternalUrls externalUrls,
+        Owner owner,
+        // Spotify renamed "tracks" to "items" on playlist objects; accept both
+        @JsonAlias({"tracks", "items"}) TracksRef tracks,
+        String uri
+) {
 
-    @Data
-    public static class Owner {
-        private String id;
-        private String display_name;
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Owner(String id, String displayName) {
     }
 
-    @Data
-    public static class TracksRef {
-        private String href;
-        private int total;
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TracksRef(String href, int total) {
     }
 }

@@ -1,26 +1,24 @@
-package com.meli.music_site.response_dtos;
+package com.meli.music_site.spotify.dto;
 
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+
 import java.util.List;
 
-@Data
-public class SpotifyUser {
-    private String country;
-    private String display_name;
-    private String email;
-    //private ExplicitContent explicit_content;
-    private ExternalUrls external_urls;
-    private Followers followers;
-    private String href;
-    private String id;
-    private List<Image> images;
-    private String product;
-    private String type;
-    private String uri;
-
-//    @Data
-//    public static class ExplicitContent {
-//        private boolean filter_enabled;
-//        private boolean filter_locked;
-//    }
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record SpotifyUser(
+        String country,
+        String displayName,
+        String email,
+        ExternalUrls externalUrls,
+        Followers followers,
+        String href,
+        String id,
+        List<Image> images,
+        String product,
+        String type,
+        String uri
+) {
 }

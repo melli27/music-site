@@ -1,4 +1,4 @@
-package com.meli.music_site.stats;
+package com.meli.music_site.spotify;
 
 public enum TimeRange {
     short_term,

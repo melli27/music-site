@@ -4,9 +4,8 @@ export interface SpotifyUser {
   country: string;
   display_name: string;
   email: string;
- //explicit_content: ExplicitContent;
   external_urls: ExternalUrls;
-  followers: Followers;
+  followers: Followers | null;
   href: string;
   id: string;
   images: Image[];

@@ -1,9 +1,9 @@
-import { Injectable } from '@angular/core';
+import {Injectable} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
-import {catchError, map, Observable, of} from 'rxjs';
-
-export const LOGIN_URL = 'http://127.0.0.1:8080/api/v1/oauth2/authorization/spotify';
-export const LOGOUT_URL = 'http://127.0.0.1:8080/api/v1/logout';
+import {catchError, Observable, of} from 'rxjs';
+import {API_URL, LOGOUT_URL, XSRF_COOKIE} from '../../config';
+import {readCookie} from '../api.interceptor';
+import {BASELINE_CACHE_KEY} from '../../utils/mood';
 
 @Injectable({
   providedIn: 'root'
@@ -13,16 +13,37 @@ export class AuthService {
   constructor(private http: HttpClient) {}
 
   isAuthenticated(): Observable<boolean> {
-    return this.http.get<boolean>('http://127.0.0.1:8080/api/v1/auth', {withCredentials: true}).pipe(
-      map(authenticated => {
-        console.log(authenticated);
-        return authenticated;
-
-      }),
+    return this.http.get<boolean>(`${API_URL}/auth`).pipe(
       catchError(error => {
         console.error('Error checking authentication status', error);
         return of(false);
       })
     );
+  }
+
+  /**
+   * Logout is a POST with the CSRF token. Sent as a real form submit (not XHR), so the browser
+   * follows the backend's redirect to the landing page.
+   */
+  logout(): void {
+    try {
+      localStorage.removeItem(BASELINE_CACHE_KEY); // cached 6-month mood belongs to this user
+    } catch {
+      // storage unavailable -> nothing cached
+    }
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = LOGOUT_URL;
+    const token = readCookie(XSRF_COOKIE);
+    if (token) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = '_csrf';
+      input.value = token;
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
   }
 }

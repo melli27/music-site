@@ -2,14 +2,14 @@ import {Track} from './Track';
 
 export interface Image {
   url: string;
-  height: number;
-  width: number;
+  height: number | null;
+  width: number | null;
 }
 
 export interface ExternalIds {
-  isrc: string;
-  ean: string;
-  upc: string;
+  isrc: string | null;
+  ean: string | null;
+  upc: string | null;
 }
 
 export interface ExternalUrls {
@@ -17,7 +17,7 @@ export interface ExternalUrls {
 }
 
 export interface Followers {
-  href: string;
+  href: string | null;
   total: number;
 }
 
@@ -26,17 +26,18 @@ export interface Cursors {
   before: string;
 }
 
+/** One entry of "recently played". */
 export interface PlayHistoryItem {
-  // Define the structure of PlayHistoryItem here
-  // For example:
   track: Track;
-  playedAt: string;
-  context: Context;
+  /** ISO timestamp */
+  played_at: string;
+  /** Playlist / album the track was played from, null if none */
+  context: Context | null;
 }
 
 export interface Context {
-  // Define the structure of Context here
   type: string;
   href: string;
-  externalUrls: ExternalUrls;
+  external_urls: ExternalUrls;
+  uri: string;
 }

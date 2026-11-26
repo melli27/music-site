@@ -1,17 +1,14 @@
 import {Component, OnInit, ViewChild} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {RouterLink} from '@angular/router';
+import {catchError, map, Observable, of, shareReplay, switchMap, tap} from 'rxjs';
 import {MiniPlayerComponent} from '../mini-player/mini-player.component';
-import {SpotifyUser} from '../../dtos/SpotifyUser';
 import {SpotifyService} from '../../services/spotify/spotify.service';
-import {StatsService} from '../../services/spotify/stats/stats.service';
+import {FreqblogService} from '../../services/freqblog/freqblog.service';
 import {PlayHistoryItem} from '../../dtos/BaseDtos';
-import {RecentTracks} from '../../dtos/RecentTracks';
-import {TopItems} from '../../dtos/TopItems';
-import {Artist} from '../../dtos/Artist';
 import {Track} from '../../dtos/Track';
 import {TimeRange} from '../../dtos/TimeRange';
-import {RECENT_MOOD} from '../../mocks/mood.mock';
+import {ComparedMood, compareMood, Mood, moodFromFeatures, readCachedBaseline, writeCachedBaseline} from '../../utils/mood';
 import {COVER_COLORS, imageUrl} from '../../utils/spotify';
 
 interface QuickStat {
@@ -33,10 +30,16 @@ export class MainComponent implements OnInit {
 
   @ViewChild(MiniPlayerComponent, {static: true}) player!: MiniPlayerComponent;
 
-  readonly mood = RECENT_MOOD; // TODO replace with analysis of the last played tracks
+  static readonly RECENT_COUNT = 10;
+  static readonly BASELINE_COUNT = 50; // Spotify maximum
+
+  readonly recentCount = MainComponent.RECENT_COUNT;
   readonly colors = COVER_COLORS;
   readonly imageUrl = imageUrl;
   readonly lastLogin = new Date(); // TODO mock until the backend stores the last login
+
+  mood: ComparedMood | null = null;
+  moodLoading = true;
 
   userName = '';
   avatarUrl: string | null = null;
@@ -55,11 +58,11 @@ export class MainComponent implements OnInit {
   ];
 
   constructor(private spotifyService: SpotifyService,
-              private statsService: StatsService) {}
+              private freqblogService: FreqblogService) {}
 
   ngOnInit() {
     this.getUserProfile();
-    this.getRecentTracks();
+    this.getRecentTracksAndMood();
     this.getMonthStats();
   }
 
@@ -81,11 +84,23 @@ export class MainComponent implements OnInit {
     this.activeIndex = null;
   }
 
-  //TODO store profile in service to avoid multiple calls
-  getUserProfile() {
-    this.spotifyService.userProfile().subscribe({
-      next: (data) => {
-        const user = data as SpotifyUser;
+  artistNames(item: PlayHistoryItem): string {
+    return (item.track?.artists ?? []).map(a => a.name).join(', ');
+  }
+
+  timeAgo(playedAt: string | null | undefined, now = Date.now()): string {
+    if (!playedAt) return '';
+    const minutes = Math.floor((now - new Date(playedAt).getTime()) / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} hr ago`;
+    return `${Math.floor(hours / 24)} d ago`;
+  }
+
+  private getUserProfile() {
+    this.spotifyService.profile$.subscribe({
+      next: (user) => {
         this.userName = user.display_name ?? '';
         this.avatarUrl = imageUrl(user.images, 84);
       },
@@ -93,10 +108,15 @@ export class MainComponent implements OnInit {
     });
   }
 
-  getRecentTracks() {
-    this.statsService.getRecentTracks(10, 0, 0).subscribe({
-      next: (data) => {
-        this.recentTracks = (data as RecentTracks).items ?? [];
+  private getRecentTracksAndMood() {
+    // Shared so the list and the mood analysis use the same single request
+    const recent$ = this.spotifyService.getRecentTracks(MainComponent.RECENT_COUNT).pipe(
+      map(data => data.items ?? []),
+      shareReplay(1)
+    );
+    recent$.subscribe({
+      next: (items) => {
+        this.recentTracks = items;
         this.recentLoading = false;
       },
       error: (error) => {
@@ -105,13 +125,68 @@ export class MainComponent implements OnInit {
         this.recentLoading = false;
       }
     });
+    this.getMood(recent$.pipe(map(items => items.map(i => i.track).filter(t => !!t))));
+  }
+
+  /**
+   * Mood of the last played tracks compared with the ~6-month average (Spotify's medium_term
+   * top tracks). Both load in parallel: the recent mood shows as soon as it's ready, the
+   * comparison is added when the average arrives.
+   */
+  private getMood(recent$: Observable<Track[]>) {
+    let recentMood: Mood | null = null;
+    let baselineMood: Mood | null = null;
+    const update = () => this.mood = recentMood ? compareMood(recentMood, baselineMood) : null;
+
+    recent$.pipe(
+      switchMap(tracks => tracks.length ? this.moodOf(tracks) : of(null))
+    ).subscribe({
+      next: (mood) => {
+        recentMood = mood;
+        update();
+        this.moodLoading = false;
+      },
+      error: (error) => {
+        console.error(error);
+        this.moodLoading = false;
+      }
+    });
+
+    this.getBaselineMood().subscribe(mood => {
+      baselineMood = mood;
+      update();
+    });
+  }
+
+  /** 6-month average mood; cached in the browser for a day because it changes slowly. */
+  private getBaselineMood(): Observable<Mood | null> {
+    const cached = readCachedBaseline();
+    if (cached) return of(cached);
+
+    return this.spotifyService.getTopTracks(MainComponent.BASELINE_COUNT, 0, TimeRange.MEDIUM_TERM).pipe(
+      map(data => data.items ?? []),
+      switchMap(tracks => tracks.length ? this.moodOf(tracks) : of(null)),
+      tap(mood => mood && writeCachedBaseline(mood)),
+      catchError(error => {
+        console.error(error);
+        return of(null); // mood still works without a comparison
+      })
+    );
+  }
+
+  private moodOf(tracks: Track[]): Observable<Mood | null> {
+    return this.freqblogService.bulkLookupSpotifyTracks(tracks).pipe(
+      map(response => moodFromFeatures(response.results
+        .filter(r => r.found && r.result)
+        .map(r => r.result!)))
+    );
   }
 
   /** Top artist, track and genre of the last 4 weeks. */
-  getMonthStats() {
-    this.statsService.getTopArtists(5, 0, TimeRange.SHORT_TERM).subscribe({
+  private getMonthStats() {
+    this.spotifyService.getTopArtists(5, 0, TimeRange.SHORT_TERM).subscribe({
       next: (data) => {
-        const artists = (data as TopItems<Artist>)?.items ?? [];
+        const artists = data.items ?? [];
         if (artists[0]) {
           this.quick[0] = {...this.quick[0], value: artists[0].name, image: imageUrl(artists[0].images, 56)};
         }
@@ -124,28 +199,14 @@ export class MainComponent implements OnInit {
       },
       error: (error) => console.error(error)
     });
-    this.statsService.getTopTracks(1, 0, TimeRange.SHORT_TERM).subscribe({
+    this.spotifyService.getTopTracks(1, 0, TimeRange.SHORT_TERM).subscribe({
       next: (data) => {
-        const track = (data as TopItems<Track>)?.items?.[0];
+        const track = data.items?.[0];
         if (track) {
           this.quick[1] = {...this.quick[1], value: track.name, image: imageUrl(track.album?.images, 56)};
         }
       },
       error: (error) => console.error(error)
     });
-  }
-
-  artistNames(item: PlayHistoryItem): string {
-    return (item.track?.artists ?? []).map(a => a.name).join(', ');
-  }
-
-  timeAgo(playedAt: string | null | undefined): string {
-    if (!playedAt) return '';
-    const minutes = Math.floor((Date.now() - new Date(playedAt).getTime()) / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes} min ago`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} hr ago`;
-    return `${Math.floor(hours / 24)} d ago`;
   }
 }

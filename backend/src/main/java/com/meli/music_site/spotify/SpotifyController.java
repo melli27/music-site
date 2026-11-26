@@ -1,22 +1,19 @@
-package com.meli.music_site.Spotify;
+package com.meli.music_site.spotify;
 
-import com.meli.music_site.response_dtos.Playlist;
-import com.meli.music_site.response_dtos.SpotifyUser;
-import com.meli.music_site.response_dtos.TopItems;
 import com.meli.music_site.security.AccessTokens;
-import lombok.extern.slf4j.Slf4j;
+import com.meli.music_site.spotify.dto.Playlist;
+import com.meli.music_site.spotify.dto.SpotifyUser;
+import com.meli.music_site.spotify.dto.TopItems;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.annotation.RegisteredOAuth2AuthorizedClient;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-/*
-Handles HttpRequests coming from frontend
-calls the SpotifyService.ts to fetch the playlists
-and returns the result.
-*/
-
+/** User profile and playlists of the logged-in Spotify user. */
 @RestController
-@Slf4j
 public class SpotifyController {
 
     private final SpotifyService spotifyService;
@@ -26,15 +23,14 @@ public class SpotifyController {
     }
 
     @GetMapping("/user-profile")
-    public SpotifyUser getUserProfile(@RegisteredOAuth2AuthorizedClient("spotify") OAuth2AuthorizedClient authorizedClient) {
-        String accessToken = AccessTokens.of(authorizedClient);
-        return spotifyService.getUserData(accessToken);
+    public SpotifyUser getUserProfile(@RegisteredOAuth2AuthorizedClient("spotify") OAuth2AuthorizedClient client) {
+        return spotifyService.getUser(AccessTokens.of(client));
     }
 
     @GetMapping("/playlists")
-    public TopItems<Playlist> getUserPlaylists(@RegisteredOAuth2AuthorizedClient("spotify") OAuth2AuthorizedClient authorizedClient,
-                                               @RequestParam(name = "limit", defaultValue = "20", required = false) int limit,
-                                               @RequestParam(name = "offset", defaultValue = "0", required = false) int offset) {
-        return spotifyService.getUserPlaylists(AccessTokens.of(authorizedClient), limit, offset);
+    public TopItems<Playlist> getUserPlaylists(@RegisteredOAuth2AuthorizedClient("spotify") OAuth2AuthorizedClient client,
+                                               @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
+                                               @RequestParam(defaultValue = "0") @Min(0) int offset) {
+        return spotifyService.getPlaylists(AccessTokens.of(client), limit, offset);
     }
 }

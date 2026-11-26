@@ -21,7 +21,4 @@ export interface Track {
   type: string;
   uri: string;
   is_local: boolean;
-
-  //artistGenres: string[];
-  artistGenre: string ;
 }

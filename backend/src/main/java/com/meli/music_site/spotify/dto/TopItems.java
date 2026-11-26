@@ -1,16 +1,21 @@
-package com.meli.music_site.response_dtos;
+package com.meli.music_site.spotify.dto;
 
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-@Data
-public class TopItems<T> {
-    private String href;
-    private int limit;
-    private String next;
-    private int offset;
-    private String previous;
-    private int total;
-    private List<T> items;
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+/** Spotify paging object (top items, playlists, ...). */
+public record TopItems<T>(
+        String href,
+        int limit,
+        String next,
+        int offset,
+        String previous,
+        int total,
+        List<T> items
+) {
 }

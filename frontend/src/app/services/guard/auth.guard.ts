@@ -1,24 +1,13 @@
 import {CanActivateFn, Router} from '@angular/router';
-import {AuthService} from '../auth/auth.service';
 import {inject} from '@angular/core';
-import {catchError, map, of} from 'rxjs';
+import {map} from 'rxjs';
+import {AuthService} from '../auth/auth.service';
 
-export const authGuard: CanActivateFn = (route, state) => {
-  const authService = inject(AuthService);
-  const router:Router = inject(Router);
-  return authService.isAuthenticated().pipe(
-    map(authenticated => {
-      console.log(authenticated);
-      if (!authenticated) {
-        router.navigate(['']);
-        return false;
-      }
-      return true;
-    }),
-    catchError(error => {
-      console.error('Error checking authentication status', error);
-      router.navigate(['']);
-      return of(false);
-    })
+/** Only logged-in users; everyone else is sent to the landing page. */
+export const authGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  // isAuthenticated() never errors (returns false instead)
+  return inject(AuthService).isAuthenticated().pipe(
+    map(authenticated => authenticated || router.createUrlTree(['']))
   );
 };

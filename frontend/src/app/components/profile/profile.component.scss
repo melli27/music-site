@@ -253,38 +253,6 @@ $placeholder-bg: rgba(255, 255, 255, 0.1);
       }
     }
   }
-
-  .update-info {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-
-    .last-updated {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-
-      .time {
-        color: var(--text);
-      }
-    }
-
-    .btn-outline-accent {
-      border-color: var(--accent);
-      color: var(--accent);
-
-      &:hover {
-        background-color: var(--accent);
-        color: white;
-      }
-
-      i {
-        margin-right: 6px;
-      }
-    }
-  }
 }
 
 @media (max-width: 991.98px) {

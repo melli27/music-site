@@ -32,7 +32,7 @@
       </button>
       <div *ngIf="menuOpen" class="menu" (click)="menuOpen = false">
         <a routerLink="/profile">Profile</a>
-        <a [href]="logoutUrl">Log out</a>
+        <a href="#" (click)="logout($event)">Log out</a>
       </div>
     </div>
   </div>

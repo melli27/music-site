@@ -1,23 +1,13 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
-import { HomeComponent } from './home.component';
+import {TestBed} from '@angular/core/testing';
+import {HomeComponent} from './home.component';
+import {LOGIN_URL} from '../../config';
 
 describe('HomeComponent', () => {
-  let component: HomeComponent;
-  let fixture: ComponentFixture<HomeComponent>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [HomeComponent]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(HomeComponent);
-    component = fixture.componentInstance;
+  it('links the login button to the Spotify login', () => {
+    TestBed.configureTestingModule({imports: [HomeComponent]});
+    const fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].map(a => a.getAttribute('href'));
+    expect(links).toContain(LOGIN_URL);
   });
 });

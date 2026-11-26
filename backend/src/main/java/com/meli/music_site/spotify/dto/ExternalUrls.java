@@ -1,8 +1,10 @@
-package com.meli.music_site.response_dtos;
+package com.meli.music_site.spotify.dto;
 
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
-@Data
-public class ExternalUrls {
-    private String spotify;
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record ExternalUrls(String spotify) {
 }

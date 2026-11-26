@@ -6,5 +6,5 @@ export interface RecentTracks {
   next: string;
   cursors: Cursors;
   total: number;
-  items: PlayHistoryItem[]; // Array of play history items
+  items: PlayHistoryItem[];
 }

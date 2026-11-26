@@ -1,13 +1,13 @@
 import {Component, OnInit} from '@angular/core';
 import {NgIf} from '@angular/common';
 import {RouterLink, RouterLinkActive} from '@angular/router';
-import {AuthService, LOGIN_URL, LOGOUT_URL} from '../../services/auth/auth.service';
+import {AuthService} from '../../services/auth/auth.service';
 import {SpotifyService} from '../../services/spotify/spotify.service';
-import {SpotifyUser} from '../../dtos/SpotifyUser';
+import {LOGIN_URL} from '../../config';
 import {imageUrl} from '../../utils/spotify';
 
 @Component({
-  selector: 'app-menu',
+  selector: 'app-navbar',
   standalone: true,
   imports: [NgIf, RouterLink, RouterLinkActive],
   templateUrl: './navbar.component.html',
@@ -16,7 +16,6 @@ import {imageUrl} from '../../utils/spotify';
 export class NavbarComponent implements OnInit {
 
   readonly loginUrl = LOGIN_URL;
-  readonly logoutUrl = LOGOUT_URL;
 
   signedIn = false;
   menuOpen = false;
@@ -36,11 +35,18 @@ export class NavbarComponent implements OnInit {
     });
   }
 
-  //TODO store profile in service to avoid multiple calls
-  getUserProfile() {
-    this.spotifyService.userProfile().subscribe({
-      next: (data) => {
-        const user = data as SpotifyUser;
+  /**
+   * Called from the link's click handler: the menu closes on click, which removes the link
+   * from the DOM before the browser would follow its href.
+   */
+  logout(event: Event) {
+    event.preventDefault();
+    this.authService.logout();
+  }
+
+  private getUserProfile() {
+    this.spotifyService.profile$.subscribe({
+      next: (user) => {
         this.username = user.display_name || '';
         this.avatarUrl = imageUrl(user.images, 64);
       },

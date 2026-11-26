@@ -1,13 +1,16 @@
-import {Component, computed, OnInit, signal, ViewChild} from '@angular/core';
+import {Component, computed, signal, ViewChild} from '@angular/core';
+import {takeUntilDestroyed, toObservable} from '@angular/core/rxjs-interop';
+import {catchError, of, switchMap, tap} from 'rxjs';
 import {NgClass, NgFor, NgIf} from '@angular/common';
-import {StatsService} from '../../services/spotify/stats/stats.service';
+import {SpotifyService} from '../../services/spotify/spotify.service';
 import {MiniPlayerComponent} from '../mini-player/mini-player.component';
 import {Artist} from '../../dtos/Artist';
 import {Track} from '../../dtos/Track';
-import {TopItems} from '../../dtos/TopItems';
 import {TimeRange} from '../../dtos/TimeRange';
-import {MOOD_BY_RANGE} from '../../mocks/mood.mock';
 import {COVER_COLORS, imageUrl} from '../../utils/spotify';
+import {FreqblogService} from '../../services/freqblog/freqblog.service';
+import {FreqblogTrack} from '../../dtos/FreqblogTrack';
+import {Mood, moodFromFeatures} from '../../utils/mood';
 
 @Component({
   selector: 'app-stats',
@@ -16,12 +19,14 @@ import {COVER_COLORS, imageUrl} from '../../utils/spotify';
   templateUrl: './stats.component.html',
   styleUrl: './stats.component.scss'
 })
-export class StatsComponent implements OnInit {
+export class StatsComponent {
 
   @ViewChild(MiniPlayerComponent, {static: true}) player!: MiniPlayerComponent;
 
-  private static readonly ARTIST_COUNT = 20; // more artists -> better genre distribution
+  private static readonly ARTIST_COUNT = 5;
   private static readonly TRACK_COUNT = 5;
+  // tracks used for the mood and genre analysis; each new track costs 1 FreqBlog request (cached afterwards)
+  private static readonly MOOD_TRACK_COUNT = 20;
   private static readonly GENRE_COUNT = 6;
 
   readonly colors = COVER_COLORS;
@@ -36,18 +41,21 @@ export class StatsComponent implements OnInit {
   range = signal(TimeRange.SHORT_TERM);
   artists = signal<Artist[]>([]);
   tracks = signal<Track[]>([]);
+  features = signal<FreqblogTrack[]>([]);
+  moodLoading = signal(false);
 
   currentRange = computed(() => this.ranges.find(r => r.value === this.range())!);
   topFive = computed(() => this.artists().slice(0, 5));
-  mood = computed(() => MOOD_BY_RANGE[this.range()]); // TODO replace with analysis of the top tracks
+  topTracks = computed(() => this.tracks().slice(0, StatsComponent.TRACK_COUNT));
+  mood = computed<Mood | null>(() => moodFromFeatures(this.features()));
 
-  /** Genre share among the top artists, width relative to the biggest genre. */
+  /** Genre share among the top tracks (FreqBlog genre per track), width relative to the biggest genre. */
   genres = computed(() => {
     const counts = new Map<string, number>();
-    for (const artist of this.artists()) {
-      for (const genre of new Set(artist.genres ?? [])) {
-        counts.set(genre, (counts.get(genre) ?? 0) + 1);
-      }
+    for (const track of this.features()) {
+      const genre = track.genre?.trim();
+      if (!genre) continue;
+      counts.set(genre, (counts.get(genre) ?? 0) + 1);
     }
     const total = [...counts.values()].reduce((a, b) => a + b, 0);
     const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -63,17 +71,41 @@ export class StatsComponent implements OnInit {
   activeId: string | null = null;
   isPlaying = false;
 
-  constructor(private statsService: StatsService) {
-  }
+  constructor(private spotifyService: SpotifyService, private freqblogService: FreqblogService) {
+    // switchMap drops responses of a previous range, so fast switching can't mix up the data
+    const range$ = toObservable(this.range);
 
-  ngOnInit() {
-    this.load();
+    range$.pipe(
+      switchMap(range => this.spotifyService.getTopArtists(StatsComponent.ARTIST_COUNT, 0, range).pipe(
+        catchError(error => {
+          console.error(error);
+          return of(null);
+        }))),
+      takeUntilDestroyed()
+    ).subscribe(data => this.artists.set(data?.items ?? []));
+
+    range$.pipe(
+      tap(() => {
+        this.features.set([]);
+        this.moodLoading.set(true);
+      }),
+      // Top tracks, then their audio features from FreqBlog (one bulk call) for mood and genres
+      switchMap(range => this.spotifyService.getTopTracks(StatsComponent.MOOD_TRACK_COUNT, 0, range).pipe(
+        tap(data => this.tracks.set(data.items ?? [])),
+        switchMap(data => data.items?.length ? this.freqblogService.bulkLookupSpotifyTracks(data.items) : of(null)),
+        catchError(error => {
+          console.error(error);
+          return of(null);
+        }))),
+      takeUntilDestroyed()
+    ).subscribe(response => {
+      this.features.set(response?.results.filter(r => r.found && r.result).map(r => r.result!) ?? []);
+      this.moodLoading.set(false);
+    });
   }
 
   setRange(range: TimeRange) {
-    if (range === this.range()) return;
     this.range.set(range);
-    this.load();
   }
 
   playTrack(track: Track) {
@@ -87,17 +119,5 @@ export class StatsComponent implements OnInit {
 
   artistNames(track: Track): string {
     return (track.artists ?? []).map(a => a.name).join(', ');
-  }
-
-  private load() {
-    const range = this.range();
-    this.statsService.getTopArtists(StatsComponent.ARTIST_COUNT, 0, range).subscribe({
-      next: (data) => this.artists.set((data as TopItems<Artist>)?.items ?? []),
-      error: (error) => console.error(error)
-    });
-    this.statsService.getTopTracks(StatsComponent.TRACK_COUNT, 0, range).subscribe({
-      next: (data) => this.tracks.set((data as TopItems<Track>)?.items ?? []),
-      error: (error) => console.error(error)
-    });
   }
 }

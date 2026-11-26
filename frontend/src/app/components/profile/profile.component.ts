@@ -1,40 +1,19 @@
-import {Component, OnInit} from '@angular/core';
-import {SpotifyUser} from '../../../dtos/SpotifyUser';
-import {NgForOf, NgIf} from '@angular/common';
-import {UserProfileService} from "../../../services/spotify/user/user-profile.service";
-import {SpotifyService} from "../../../services/spotify/spotify.service";
+import {Component} from '@angular/core';
+import {AsyncPipe, NgForOf, NgIf} from '@angular/common';
+import {SpotifyService} from '../../services/spotify/spotify.service';
 
 @Component({
   selector: 'app-profile',
-  imports: [
-    NgIf,
-    NgForOf
-  ],
+  imports: [NgIf, NgForOf, AsyncPipe],
   templateUrl: './profile.component.html',
   standalone: true,
   styleUrl: './profile.component.scss'
 })
-export class ProfileComponent implements OnInit {
+export class ProfileComponent {
 
-  profile!: SpotifyUser;
+  readonly profile$;
 
-  constructor(private spotifyService: SpotifyService) {
+  constructor(spotifyService: SpotifyService) {
+    this.profile$ = spotifyService.profile$;
   }
-
-  ngOnInit() {
-    this.getUserProfile();
-  }
-
-  //TODO store profile in service to avoid multiple calls
-  getUserProfile() {
-    this.spotifyService.userProfile().subscribe({
-      next: (user) => {
-        this.profile = user as SpotifyUser;
-      },
-      error: (error) => {
-        console.error(error);
-      }
-    })
-  }
-
 }

@@ -192,6 +192,15 @@
   min-width: 0;
 }
 
+// Value right next to the bar (global .bar-row reserves 64px for "vs. avg" texts)
+.mood .bar-row {
+  grid-template-columns: 110px minmax(0, 1fr) 28px;
+
+  > :last-child {
+    text-align: left;
+  }
+}
+
 .mood-name {
   font-size: var(--fs-xl);
 }
@@ -203,7 +212,7 @@
 }
 
 .side {
-  flex: 1 1 300px;
+  flex: 1 1 336px; // +36px = what the narrower value column saves, so the mood panel shrinks by that
   min-width: 0;
   display: flex;
   flex-direction: column;

@@ -30,7 +30,7 @@
     <section class="panel tracks">
       <h2 class="section-title">Top tracks</h2>
       <ol>
-        <li *ngFor="let t of tracks(); let i = index">
+        <li *ngFor="let t of topTracks(); let i = index">
           <span class="display rank">{{ i + 1 }}</span>
           <span class="cover" [style.background]="colors[i % colors.length]">
             <img *ngIf="imageUrl(t.album?.images, 48) as img" [src]="img" alt="" loading="lazy">
@@ -50,8 +50,9 @@
     <!-- Top genres -->
     <section class="panel genres">
       <h2 class="section-title">Top genres</h2>
-      <p class="faint sub">Share of your top artists</p>
-      <p *ngIf="genres().length === 0" class="muted">No genre data available.</p>
+      <p class="faint sub">Based on your top {{ features().length || tracks().length }} tracks</p>
+      <p *ngIf="moodLoading()" class="muted">Analysing your top tracks…</p>
+      <p *ngIf="!moodLoading() && genres().length === 0" class="muted">No genre data available.</p>
       <div class="genre" *ngFor="let g of genres(); let first = first">
         <div class="genre-label"><span>{{ g.name }}</span><span class="muted">{{ g.percent }} %</span></div>
         <div class="bar"><span [style.width.%]="g.width" [style.background]="first ? 'var(--accent)' : '#5B6070'"></span></div>
@@ -63,16 +64,20 @@
   <section class="panel">
     <div class="head-row">
       <h2 class="section-title">Mood analysis</h2>
-      <span class="faint">from your top tracks · sample data</span>
+      <span class="faint">from your top {{ features().length || tracks().length }} tracks · data by FreqBlog</span>
     </div>
-    <p class="display mood-name">{{ mood().label }}</p>
+    <p *ngIf="moodLoading()" class="muted">Analysing your top tracks…</p>
+    <p *ngIf="!moodLoading() && !mood()" class="muted">No mood data available.</p>
+    <ng-container *ngIf="mood() as mood">
+    <p class="display mood-name">{{ mood.label }}</p>
     <div class="mood-grid">
-      <div class="mood-card" *ngFor="let m of mood().bars">
+      <div class="mood-card" *ngFor="let m of mood.bars">
         <div class="mood-label"><span class="dot" [style.background]="m.color"></span>{{ m.label }}</div>
         <p class="display value">{{ m.value }}<span> / 100</span></p>
         <div class="bar"><span [style.width.%]="m.value" [style.background]="m.color"></span></div>
       </div>
     </div>
+    </ng-container>
   </section>
 </main>
 

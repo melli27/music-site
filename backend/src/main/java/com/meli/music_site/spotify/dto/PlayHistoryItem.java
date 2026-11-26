@@ -1,20 +1,15 @@
-package com.meli.music_site.response_dtos;
+package com.meli.music_site.spotify.dto;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
-@Data
-public class PlayHistoryItem {
-    private Track track; // The track that was played
-    @JsonAlias("played_at")
-    private String playedAt; // Timestamp when the track was played
-    private Context context;
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record PlayHistoryItem(Track track, String playedAt, Context context) {
 
-    @Data
-    public static class Context {
-        private String type;
-        private String href;
-        private ExternalUrls externalUrls;
-        private String uri;
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Context(String type, String href, ExternalUrls externalUrls, String uri) {
     }
 }

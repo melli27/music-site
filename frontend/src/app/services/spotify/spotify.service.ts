@@ -1,69 +1,57 @@
 import {Injectable} from '@angular/core';
 import {HttpClient, HttpParams} from '@angular/common/http';
+import {Observable, shareReplay} from 'rxjs';
+import {API_URL} from '../../config';
 import {SpotifyUser} from '../../dtos/SpotifyUser';
 import {TopItems} from '../../dtos/TopItems';
 import {Playlist} from '../../dtos/Playlist';
+import {Artist} from '../../dtos/Artist';
+import {Track} from '../../dtos/Track';
+import {RecentTracks} from '../../dtos/RecentTracks';
+import {TimeRange} from '../../dtos/TimeRange';
 
+/** All Spotify data, via the backend. */
 @Injectable({
   providedIn: 'root'
 })
 export class SpotifyService {
 
-  profile: SpotifyUser = {
-
-    country: '',
-    display_name: '',
-    email: '',
-    /*    explicit_content: {
-          filter_enabled: false,
-          filter_locked: false
-        },*/
-    external_urls: {
-      spotify: ''
-    },
-    followers: {
-      href: '',
-      total: 0
-    },
-    href: '',
-    id: '',
-    images: [],
-    product: '',
-    type: '',
-    uri: ''
-
-  }
+  /**
+   * Profile of the logged-in user, loaded once and shared by all components.
+   * Logout reloads the page, so it never outlives the session.
+   */
+  readonly profile$: Observable<SpotifyUser>;
 
   constructor(private http: HttpClient) {
+    this.profile$ = this.http.get<SpotifyUser>(`${API_URL}/user-profile`).pipe(shareReplay(1));
   }
 
-  userProfile() {
-    return this.http.get('http://127.0.0.1:8080/api/v1/user-profile', {withCredentials: true});
+  getPlaylists(limit: number, offset = 0): Observable<TopItems<Playlist>> {
+    return this.http.get<TopItems<Playlist>>(`${API_URL}/playlists`, {params: pageParams(limit, offset)});
   }
 
-  getPlaylists(limit: number, offset: number = 0) {
+  getTopArtists(limit: number, offset: number, timeRange: TimeRange): Observable<TopItems<Artist>> {
+    return this.http.get<TopItems<Artist>>(`${API_URL}/stats/top-artists`, {
+      params: pageParams(limit, offset).set('timeRange', timeRange)
+    });
+  }
+
+  getTopTracks(limit: number, offset: number, timeRange: TimeRange): Observable<TopItems<Track>> {
+    return this.http.get<TopItems<Track>>(`${API_URL}/stats/top-tracks`, {
+      params: pageParams(limit, offset).set('timeRange', timeRange)
+    });
+  }
+
+  /** {@code after} / {@code before}: Unix timestamps in ms, 0 = not set. */
+  getRecentTracks(limit: number, after = 0, before = 0): Observable<RecentTracks> {
     const params = new HttpParams()
-      .set('limit', limit.toString())
-      .set('offset', offset.toString());
-    return this.http.get<TopItems<Playlist>>('http://127.0.0.1:8080/api/v1/playlists', {
-      params: params,
-      withCredentials: true
-    });
+      .set('limit', limit)
+      .set('after', after)
+      .set('before', before);
+    return this.http.get<RecentTracks>(`${API_URL}/stats/recent-tracks`, {params});
   }
+}
 
-  loadProfile() {
-    this.userProfile().subscribe({
-      next: (user) => {
-        this.profile = user as SpotifyUser;
-        console.log('User Profile:', this.profile);
-      },
-      error: (error) => {
-        console.error(error);
-      }
-    });
-  }
-
-  getProfile() {
-    return this.profile;
-  }
+function pageParams(limit: number, offset: number): HttpParams {
+  return new HttpParams().set('limit', limit).set('offset', offset);
 }

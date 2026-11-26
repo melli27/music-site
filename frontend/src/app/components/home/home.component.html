@@ -15,7 +15,7 @@
     <div class="panel mood-card">
       <div class="head-row">
         <span class="eyebrow">Your current mood</span>
-        <span class="faint">last 20 tracks</span>
+        <!-- <span class="faint">last 20 tracks</span> -->
       </div>
       <p class="display mood-name">{{ mood.label }}</p>
       <div class="bar-list">
@@ -28,7 +28,7 @@
     </div>
     <div class="covers">
       <div class="panel cover-card" *ngFor="let a of sampleArtists; let i = index">
-        <div class="art" [style.background]="a.color"><i class="bi bi-vinyl-fill"></i></div>
+        <img class="art" [src]="a.image" [alt]="a.name">
         <p class="ellipsis name">{{ a.name }}</p>
         <p class="faint">#{{ i + 1 }} top artist</p>
       </div>

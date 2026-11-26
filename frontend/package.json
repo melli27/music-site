@@ -6,8 +6,7 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "api-gen": "ng-openapi-gen --input ./src/openapi/openapi.json --output ./src/app/services"
+    "test": "ng test"
   },
   "private": true,
   "dependencies": {
@@ -18,17 +17,10 @@
     "@angular/platform-browser": "^19.2.0",
     "@angular/platform-browser-dynamic": "^19.2.0",
     "@angular/router": "^19.2.0",
-    "assert": "^2.1.0",
     "bootstrap": "^5.3.3",
     "bootstrap-icons": "^1.11.3",
-    "buffer": "^6.0.3",
-    "crypto-browserify": "^3.12.1",
-    "jquery": "^3.7.1",
-    "ng-openapi-gen": "^0.52.0",
     "rxjs": "~7.8.0",
-    "stream-browserify": "^3.0.0",
     "tslib": "^2.3.0",
-    "web3": "^4.16.0",
     "zone.js": "~0.15.0"
   },
   "devDependencies": {

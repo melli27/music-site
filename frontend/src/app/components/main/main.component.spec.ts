@@ -1,23 +1,81 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
-import { MainComponent } from './main.component';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {HttpTestingController} from '@angular/common/http/testing';
+import {MainComponent} from './main.component';
+import {API_URL} from '../../config';
+import {BASELINE_CACHE_KEY} from '../../utils/mood';
+import {bulkResponse, features, TEST_PROVIDERS, track} from '../../testing/test-providers';
 
 describe('MainComponent', () => {
-  let component: MainComponent;
   let fixture: ComponentFixture<MainComponent>;
+  let component: MainComponent;
+  let backend: HttpTestingController;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [MainComponent]
-    })
-    .compileComponents();
+  const recent = (ids: string[]) => ({
+    items: ids.map(id => ({track: track(id), played_at: new Date().toISOString(), context: null}))
+  });
 
+  beforeEach(() => {
+    localStorage.removeItem(BASELINE_CACHE_KEY);
+    TestBed.configureTestingModule({imports: [MainComponent], providers: TEST_PROVIDERS});
     fixture = TestBed.createComponent(MainComponent);
     component = fixture.componentInstance;
+    backend = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  afterEach(() => localStorage.removeItem(BASELINE_CACHE_KEY));
+
+  function flushProfileAndMonthStats() {
+    backend.expectOne(`${API_URL}/user-profile`).flush({display_name: 'Meli', images: []});
+    backend.expectOne(r => r.url.endsWith('/stats/top-artists')).flush({items: []});
+    backend.expectOne(r => r.url.endsWith('/stats/top-tracks') && r.params.get('limit') === '1').flush({items: []});
+  }
+
+  it('shows the recent mood first and adds the comparison when the 6-month average arrives', () => {
+    flushProfileAndMonthStats();
+    backend.expectOne(r => r.url.endsWith('/stats/recent-tracks')).flush(recent(['1', '2']));
+    const baselineTracks = backend.expectOne(r => r.url.endsWith('/stats/top-tracks') && r.params.get('limit') === '50');
+
+    // FreqBlog for the 2 recent tracks
+    const bulks = backend.match(`${API_URL}/freqblog/bulk`);
+    expect(bulks.length).toBe(1);
+    expect(bulks[0].request.body.length).toBe(2);
+    bulks[0].flush(bulkResponse([features({energy: 0.3}), features({energy: 0.3})]));
+
+    expect(component.moodLoading).toBeFalse();
+    expect(component.mood?.bars[0].value).toBe(30);
+    expect(component.mood?.summary).toBe('No 6-month average available to compare with.');
+
+    // 6-month average arrives
+    baselineTracks.flush({items: [track('9')]});
+    backend.expectOne(`${API_URL}/freqblog/bulk`).flush(bulkResponse([features({energy: 0.7})]));
+
+    expect(component.mood?.summary).toBe('A lot less energy than your 6-month average.');
+    expect(localStorage.getItem(BASELINE_CACHE_KEY)).not.toBeNull(); // cached for the next visit
+    backend.verify();
+  });
+
+  it('uses one request for the recently played list and the mood', () => {
+    flushProfileAndMonthStats();
+    backend.expectOne(r => r.url.endsWith('/stats/recent-tracks')).flush(recent(['1']));
+    expect(component.recentTracks.length).toBe(1);
+    backend.expectNone(r => r.url.endsWith('/stats/recent-tracks'));
+  });
+
+  it('shows no mood when FreqBlog knows none of the tracks', () => {
+    flushProfileAndMonthStats();
+    backend.expectOne(r => r.url.endsWith('/stats/recent-tracks')).flush(recent(['1']));
+    backend.expectOne(`${API_URL}/freqblog/bulk`).flush(bulkResponse([null]));
+    expect(component.mood).toBeNull();
+    expect(component.moodLoading).toBeFalse();
+  });
+
+  it('formats how long ago a track was played', () => {
+    const now = Date.parse('2026-11-26T12:00:00Z');
+    expect(component.timeAgo('2026-11-26T11:59:40Z', now)).toBe('just now');
+    expect(component.timeAgo('2026-11-26T11:15:00Z', now)).toBe('45 min ago');
+    expect(component.timeAgo('2026-11-26T09:00:00Z', now)).toBe('3 hr ago');
+    expect(component.timeAgo('2026-11-24T12:00:00Z', now)).toBe('2 d ago');
+    expect(component.timeAgo(null, now)).toBe('');
   });
 });
