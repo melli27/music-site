@@ -1,28 +1,30 @@
 import {Routes} from '@angular/router';
-import {HomeComponent} from './components/home/home.component';
-import {ProfileComponent} from './components/profile/profile/profile.component';
 import {authGuard} from './services/guard/auth.guard';
-import {MainComponent} from './components/main/main.component';
-import {StatsComponent} from './components/stats/stats.component';
 
+// Pages are lazy loaded: each one is its own chunk and only downloaded when the route is opened.
 export const routes: Routes = [
   {
     path: '',
-    component: HomeComponent
+    loadComponent: () => import('./components/home/home.component').then(m => m.HomeComponent)
   },
   {
     path: 'home',
-    component: MainComponent,
+    loadComponent: () => import('./components/main/main.component').then(m => m.MainComponent),
     canActivate: [authGuard]
   },
   {
     path: 'profile',
-    component: ProfileComponent,
+    loadComponent: () => import('./components/profile/profile/profile.component').then(m => m.ProfileComponent),
     canActivate: [authGuard]
   },
   {
     path: 'stats',
-    component: StatsComponent,
+    loadComponent: () => import('./components/stats/stats.component').then(m => m.StatsComponent),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'musicprofile',
+    loadComponent: () => import('./components/music-profile/music-profile.component').then(m => m.MusicProfileComponent),
     canActivate: [authGuard]
   }
 ];

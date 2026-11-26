@@ -39,7 +39,13 @@
       </li>
       <!-- If signed in: -->
       <li *ngIf="signedIn" class="nav-item">
+        <a class="nav-link" href="/home">Home</a>
+      </li>
+      <li *ngIf="signedIn" class="nav-item">
         <a class="nav-link" href="/stats">Stats</a>
+      </li>
+      <li *ngIf="signedIn" class="nav-item">
+        <a class="nav-link" href="/musicprofile">Music Profile</a>
       </li>
       <li *ngIf="signedIn" class="nav-item dropdown">
         <a class="nav-link dropdown-toggle" id="navbarDropdown2" role="button" data-bs-toggle="dropdown"

@@ -1,22 +1,21 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, computed, OnInit, signal, WritableSignal} from '@angular/core';
 import {StatsService} from '../../services/spotify/stats/stats.service';
 import {Artist} from '../../dtos/Artist';
 import {TopItems} from '../../dtos/TopItems';
 import {TimeRange} from '../../dtos/TimeRange';
-import {NgForOf, NgIf} from '@angular/common';
+import {NgFor, NgIf} from '@angular/common';
 import {Track} from '../../dtos/Track';
-import {RecentTracks} from '../../dtos/RecentTracks';
-import {firstValueFrom} from 'rxjs';
-import { ChartOptions } from 'chart.js';
-import {BaseChartDirective} from 'ng2-charts';
-import DataLabelsPlugin from 'chartjs-plugin-datalabels';
+
+export interface GenreCount {
+  genre: string;
+  count: number;
+}
 
 @Component({
   selector: 'app-stats',
   imports: [
-    NgForOf,
     NgIf,
-    BaseChartDirective
+    NgFor
   ],
   templateUrl: './stats.component.html',
   standalone: true,
@@ -24,38 +23,31 @@ import DataLabelsPlugin from 'chartjs-plugin-datalabels';
 })
 export class StatsComponent implements OnInit {
 
-  topArtists: TopItems<Artist> | null = null;
-  topTracks: TopItems<Track> | null = null;
-  recentTracks: RecentTracks | null = null;
+  readonly PAGE_SIZE = 5;
+  readonly MAX_ITEMS = 10;
+
+  private topArtists = signal<Artist[]>([]);
+  private topTracks = signal<Track[]>([]);
+  artistPage = signal(0);
+  trackPage = signal(0);
+
+  /** Only the 5 entries of the current page; recomputed only when items or page change. */
+  visibleArtists = computed(() => this.pageOf(this.topArtists(), this.artistPage()));
+  visibleTracks = computed(() => this.pageOf(this.topTracks(), this.trackPage()));
+  artistPageCount = computed(() => Math.ceil(this.topArtists().length / this.PAGE_SIZE));
+  trackPageCount = computed(() => Math.ceil(this.topTracks().length / this.PAGE_SIZE));
+
+  /** Genres joined once per artist instead of on every render. */
+  artistGenres = computed(() => new Map(this.topArtists().map(a => [a.id, (a.genres ?? []).join(', ')])));
+
   topArtist = "";
-  limit: number = 5;
-  sortedGenres: {genre: string,count: number,percentage: number}[] = [];
 
-  // Pie
-  public pieChartOptions: ChartOptions<'pie'> = {
-    responsive: true,
-    plugins: {
-/*      datalabels: {
-        color: '#fff', // Label text color
-        formatter: (value, ctx) => {
-          const label = ctx.chart.data.labels ? ctx.chart.data.labels[ctx.dataIndex] : '';
-          return label; // Display the genre name
-        },
-        // font: {
-        //   weight: 'bold',
-        //   size: 8
-        // }
-      } */
-    }
-  };
+  sortedGenres: GenreCount[] = [];
+  /** Genres shown in the bar chart, width in % of GENRE_ARTIST_COUNT. */
+  genreBars: (GenreCount & {width: number})[] = [];
 
-  public pieChartLabels: string[] = ['genre', 'count', 'percentage'];
-  public pieChartDatasets:{data:number[]}[] = [ {
-    data: [33,33,33]
-  } ];
-  public pieChartLegend = false;
-  public pieChartPlugins = []; //[DataLabelsPlugin];
-
+  readonly GENRE_ARTIST_COUNT = 5;
+  private static readonly MAX_GENRES_IN_CHART = 8;
 
   protected readonly TimeRange = TimeRange;
 
@@ -65,14 +57,30 @@ export class StatsComponent implements OnInit {
 
   ngOnInit() {
     this.getTopArtists(TimeRange.MEDIUM_TERM);
-    this.getTopTracks(5, TimeRange.MEDIUM_TERM);
-    this.getRecentTracks();
+    this.getTopTracks(TimeRange.MEDIUM_TERM);
+    this.getTopGenres();
   }
 
-  getTopTracks(limit: number, time: TimeRange) {
-    this.statsService.getTopTracks(10, 0, time).subscribe({
-      next: (track) => {
-        this.topTracks = track as TopItems<Track>;
+  /**
+   * Counts the genres of the top 5 artists (long_term) and builds the bar chart.
+   */
+  getTopGenres() {
+    this.statsService.getTopArtists(this.GENRE_ARTIST_COUNT, 0, TimeRange.LONG_TERM).subscribe({
+      next: (artists) => {
+        const items = (artists as TopItems<Artist>)?.items ?? [];
+        const counts = new Map<string, number>();
+        for (const artist of items) {
+          // Set: count each genre at most once per artist
+          for (const genre of new Set(artist.genres ?? [])) {
+            counts.set(genre, (counts.get(genre) ?? 0) + 1);
+          }
+        }
+        this.sortedGenres = [...counts.entries()]
+          .map(([genre, count]) => ({genre, count}))
+          .sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre));
+        this.genreBars = this.sortedGenres
+          .slice(0, StatsComponent.MAX_GENRES_IN_CHART)
+          .map(g => ({...g, width: g.count / this.GENRE_ARTIST_COUNT * 100}));
       },
       error: (error) => {
         console.log(error);
@@ -80,10 +88,11 @@ export class StatsComponent implements OnInit {
     });
   }
 
-  getRecentTracks() {
-    this.statsService.getRecentTracks(6, 0, 0).subscribe({
+  getTopTracks(time: TimeRange) {
+    this.statsService.getTopTracks(this.MAX_ITEMS, 0, time).subscribe({
       next: (tracks) => {
-        this.recentTracks = tracks as RecentTracks;
+        this.topTracks.set((tracks as TopItems<Track>)?.items ?? []);
+        this.trackPage.set(0);
       },
       error: (error) => {
         console.log(error);
@@ -92,13 +101,12 @@ export class StatsComponent implements OnInit {
   }
 
   getTopArtists(time: TimeRange) {
-    this.statsService.getTopArtists(8, 0, time).subscribe({
-      next: async (artists) => {
-        this.topArtists = artists as TopItems<Artist>;
-        this.topArtist = this.topArtists?.items[0].name;
-        this.sortedGenres = await this.getTopGenres(); // Ensure sortedGenres is set correctly
-        console.log(this.sortedGenres);
-
+    this.statsService.getTopArtists(this.MAX_ITEMS, 0, time).subscribe({
+      next: (artists) => {
+        const items = (artists as TopItems<Artist>)?.items ?? [];
+        this.topArtists.set(items);
+        this.artistPage.set(0);
+        this.topArtist = items[0]?.name ?? "";
       },
       error: (error) => {
         console.log(error);
@@ -106,107 +114,12 @@ export class StatsComponent implements OnInit {
     });
   }
 
-  async getTopGenres() {
-    const genreCounts = new Map<string, number>();
-    let totalGenres = 0;
-
-    const genrePromises = this.topArtists?.items.map(async (artist) => {
-      const genre = await this.getArtistGenre(artist.name);
-      if (genre) {
-        genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1);
-        totalGenres++;
-      }
-    }) || [];
-
-    await Promise.all(genrePromises); // Ensure all genre lookups complete
-
-    const sortedGenres = Array.from(genreCounts.entries())
-      .map(([genre, count]) => ({
-        genre,
-        count,
-        percentage: (count / totalGenres) * 100
-      }))
-      .sort((a, b) => b.count - a.count);
-
-    // Extract labels (genre names)
-    this.pieChartLabels = sortedGenres.map(item => item.genre);
-
-    // Extract data (percentages)
-    this.pieChartDatasets = [{
-      data: sortedGenres.map(item => item.percentage),
-      // You can also add backgroundColor if you want specific colors
-      // backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', ...]
-    }];
-
-    return sortedGenres;
+  changePage(page: WritableSignal<number>, pageCount: number, delta: number) {
+    page.update(p => Math.min(Math.max(p + delta, 0), pageCount - 1));
   }
 
-  //TODO not use subscribe
-  async getArtistGenre(artistName: string): Promise<string> {
-    try {
-      const response: any = await firstValueFrom(this.statsService.searchArtistOnMusicBrainz(artistName));
-      if (response.artists && response.artists.length > 0) {
-        const artist: any = await firstValueFrom(this.statsService.getArtistGenres(response.artists[0].id));
-        if (artist.genres && artist.genres.length > 0) {
-          return artist.genres[0].name;
-        }
-      }
-    } catch (error) {
-      console.log(error);
-    }
-    return "";
+  private pageOf<T>(items: T[], page: number): T[] {
+    const start = page * this.PAGE_SIZE;
+    return items.slice(start, start + this.PAGE_SIZE);
   }
 }
-//     const genreCounts = new Map<string, number>();
-//     let totalGenres = 0;
-//
-//     this.topArtists?.items.forEach(artist => {
-//       if (artist.genres == null || artist.genres.length === 0) {
-//         return
-//       }
-//       let genre = artist.genres[0];
-//       if (genreCounts.has(genre)) {
-//         genreCounts.set(genre, genreCounts.get(genre)! + 1);
-//       } else {
-//         genreCounts.set(genre, 1);
-//       }
-//       totalGenres++;
-//     });
-//
-//     this.genreDistribution = Array.from(genreCounts.entries()).map(([genre, count]) => ({
-//       genre,
-//       percentage: (count / totalGenres) * 100
-//     }));
-//
-//     // Sort by percentage in descending order
-//     this.genreDistribution.sort((a, b) => b.percentage - a.percentage);
-//     console.log(this.genreDistribution);
-//   }
-// }
-
-//   getTopGenres() {
-//     const genreCounts = new Map<string, number>();
-//     let totalGenres = 0;
-//
-//     this.topTracks?.items.forEach(track => {
-//       //track.artistGenres?.forEach(genre => {
-//       console.log(track.external_ids);
-//       let genre = track.artistGenres[0];
-//       if (genreCounts.has(genre)) {
-//         genreCounts.set(genre, genreCounts.get(genre)! + 1);
-//       } else {
-//         genreCounts.set(genre, 1);
-//       }
-//       totalGenres++;
-//       //});
-//     });
-//
-//     this.genreDistribution = Array.from(genreCounts.entries()).map(([genre, count]) => ({
-//       genre,
-//       percentage: (count / totalGenres) * 100
-//     }));
-//
-//     // Sort by percentage in descending order
-//     this.genreDistribution.sort((a, b) => b.percentage - a.percentage);
-//     console.log(this.genreDistribution);
-//   }

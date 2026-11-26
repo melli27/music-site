@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
+import { MiniPlayerComponent } from '../mini-player/mini-player.component';
 import {SpotifyUser} from '../../dtos/SpotifyUser';
 import {UserProfileService} from '../../services/spotify/user/user-profile.service';
 import { SpotifyService } from "../../services/spotify/spotify.service";
@@ -12,13 +13,18 @@ import {Playlist} from '../../dtos/Playlist';
 @Component({
   selector: 'app-main',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, MiniPlayerComponent],
   templateUrl: './main.component.html',
   styleUrl: './main.component.scss'
 })
 export class MainComponent implements OnInit {
 
+  @ViewChild(MiniPlayerComponent, { static: true }) player!: MiniPlayerComponent;
+
   spotifyUser!: SpotifyUser;
+  // Index of the clicked card (not the URI), so duplicates of the same song aren't all highlighted
+  activeIndex: number | null = null;
+  isPlaying = false;
   recentTracks: PlayHistoryItem[] = [];
   playlists: Playlist[] = [];
   playlistTotal = 0;
@@ -37,6 +43,30 @@ export class MainComponent implements OnInit {
     this.getPlaylists();
   }
 
+  trackUri(item: PlayHistoryItem): string | null {
+    const track = item.track;
+    if (!track) return null;
+    return track.uri || (track.id ? `spotify:track:${track.id}` : null);
+  }
+
+  playTrack(item: PlayHistoryItem, index: number) {
+    const uri = this.trackUri(item);
+    if (!uri) return;
+
+    // Same card clicked again -> pause / resume
+    if (index === this.activeIndex) {
+      this.player.toggle();
+      return;
+    }
+
+    this.activeIndex = index;
+    this.player.play(uri);
+  }
+
+  onPlayerClosed() {
+    this.activeIndex = null;
+  }
+
     //TODO store profile in service to avoid multiple calls
     getUserProfile() {
       this.spotifyService.userProfile().subscribe({
@@ -50,7 +80,7 @@ export class MainComponent implements OnInit {
     }
 
   getRecentTracks() {
-    this.statsService.getRecentTracks(5, 0, 0).subscribe({
+    this.statsService.getRecentTracks(10, 0, 0).subscribe({
       next: (data) => {
         this.recentTracks = (data as RecentTracks).items ?? [];
         this.recentLoading = false;

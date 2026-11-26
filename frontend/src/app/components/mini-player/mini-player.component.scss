@@ -1,0 +1,62 @@
+$card-background: #232323;
+$transition-speed: 0.3s;
+
+.mini-player {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 200;
+  width: min(600px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background-color: $card-background;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, calc(100% + 32px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform $transition-speed ease, opacity $transition-speed ease;
+
+  &.visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.mini-player-embed {
+  flex: 1;
+  min-width: 0;
+
+  // the iframe is inserted by the Spotify script, so it has no view encapsulation attribute
+  ::ng-deep iframe {
+    display: block;
+    border: 0;
+    border-radius: 12px;
+  }
+}
+
+.mini-player-error {
+  flex: 1;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted, rgba(255, 255, 255, 0.7));
+}
+
+.mini-player-close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color $transition-speed ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+}

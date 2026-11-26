@@ -40,7 +40,6 @@ public class StatsController {
         return statsService.getTopTracks(AccessTokens.of(oAuth2AuthorizedClient), timeRange, limit, offsetIndex);
     }
 
-    //TODO either after or before
     @GetMapping("/recent-tracks")
     public RecentTracks recentTracks(@RegisteredOAuth2AuthorizedClient("spotify") OAuth2AuthorizedClient oAuth2AuthorizedClient,
                                             @RequestParam(name = "limit", defaultValue = "10", required = false) int limit,

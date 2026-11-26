@@ -25,53 +25,11 @@
   <!-- Main Dashboard Area -->
   <main class="dashboard-main">
     <div class="container">
-      <!-- Stats Summary -->
-      <section class="stats-summary">
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-icon">
-              <i class="bi bi-clock-history"></i>
-            </div>
-            <div class="stat-content">
-              <h3 class="stat-value">127 hours</h3>
-              <p class="stat-label">Listened this month</p>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">
-              <i class="bi bi-music-note"></i>
-            </div>
-            <div class="stat-content">
-              <h3 class="stat-value">856</h3>
-              <p class="stat-label">Tracks played</p>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">
-              <i class="bi bi-star"></i>
-            </div>
-            <div class="stat-content">
-              <h3 class="stat-value">42</h3>
-              <p class="stat-label">New favorites</p>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">
-              <i class="bi bi-graph-up"></i>
-            </div>
-            <div class="stat-content">
-              <h3 class="stat-value">+18%</h3>
-              <p class="stat-label">Listening growth</p>
-            </div>
-          </div>
-        </div>
-      </section>
 
       <!-- Recently Played -->
       <section class="content-section">
         <div class="section-header">
           <h2 class="section-title">Recently Played</h2>
-          <a routerLink="/stats" class="view-all">View all</a>
         </div>
         <p *ngIf="recentLoading" class="track-artist">Loading...</p>
         <p *ngIf="recentError" class="track-artist">Couldn't load your recently played tracks.</p>
@@ -79,12 +37,13 @@
           Nothing played recently.
         </p>
         <div class="track-grid" *ngIf="recentTracks.length">
-          <a class="track-card" *ngFor="let item of recentTracks"
-             [href]="item.track?.external_urls?.spotify" target="_blank" rel="noopener">
+          <button type="button" class="track-card" *ngFor="let item of recentTracks; let i = index"
+                  [class.active]="activeIndex === i" (click)="playTrack(item, i)"
+                  [attr.aria-label]="(activeIndex === i && isPlaying ? 'Pause ' : 'Play ') + (item.track?.name ?? '')">
             <div class="track-artwork">
               <img *ngIf="imageUrl(item.track?.album?.images, 140) as img" [src]="img" alt="Album Art" class="track-img">
               <div class="play-overlay">
-                <i class="bi bi-play-fill"></i>
+                <i class="bi" [ngClass]="activeIndex === i && isPlaying ? 'bi-pause-fill' : 'bi-play-fill'"></i>
               </div>
             </div>
             <div class="track-info">
@@ -92,7 +51,7 @@
               <p class="track-artist">{{ artistNames(item) }}</p>
               <p class="track-artist">{{ timeAgo(item.playedAt) }}</p>
             </div>
-          </a>
+          </button>
         </div>
       </section>
 
@@ -119,7 +78,7 @@
               <div class="playlist-details">
                 <h3 class="playlist-name">{{ playlist.name }}</h3>
                 <p class="playlist-info">
-                  {{ playlist.tracks?.total ?? 0 }} tracks • by {{ playlist.owner?.display_name }}
+                  {{ playlist.tracks?.total ?? 0 }} tracks ï¿½ by {{ playlist.owner?.display_name }}
                 </p>
               </div>
               <a class="playlist-action" [href]="playlist.external_urls?.spotify" target="_blank" rel="noopener"
@@ -197,7 +156,7 @@
       <section class="content-section insights-section">
         <div class="section-header">
           <h2 class="section-title">Your Music Insights</h2>
-          <a href="#" class="view-all">Full analysis</a>
+          <a href="/musicprofile" class="view-all">Full analysis</a>
         </div>
         <div class="insights-grid">
           <div class="insight-card">
@@ -272,4 +231,6 @@
       </section>
     </div>
   </main>
+
+  <app-mini-player (playingChange)="isPlaying = $event" (closed)="onPlayerClosed()"></app-mini-player>
 </div>

@@ -237,6 +237,13 @@ a{
   }
 }
 
+.stats-panel-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: right;
+  margin-left: 12px;
+}
+
 .stats-panel-actions {
   display: flex;
   align-items: center;
@@ -357,6 +364,48 @@ a{
   }
 }
 
+// Pager (replaces See More / See Less)
+.stats-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.stats-pager-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 36px;
+  text-align: center;
+}
+
+.stats-pager-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color $transition-speed, color $transition-speed;
+
+  &:hover:not(:disabled) {
+    background-color: var(--accent);
+    color: white;
+  }
+
+  &:disabled {
+    color: var(--text-muted);
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
 // Chart Container
 .stats-chart-container {
   position: relative;
@@ -365,6 +414,53 @@ a{
   @media (max-width: $breakpoint-mobile) {
     height: 200px;
   }
+}
+
+// Horizontal genre bar chart (plain HTML/CSS)
+.genre-chart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+}
+
+.genre-chart-row {
+  display: grid;
+  grid-template-columns: minmax(0, 35%) 1fr 1.5em;
+  align-items: center;
+  gap: 12px;
+}
+
+.genre-chart-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted, rgba(255, 255, 255, 0.7));
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.genre-chart-track {
+  height: 18px;
+  // faint grid lines at 1..5 artists, like the old chart axis
+  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 20% 100%;
+}
+
+.genre-chart-bar {
+  display: block;
+  height: 100%;
+  background-color: var(--accent, #1DB954);
+  border-radius: 4px;
+}
+
+.genre-chart-value {
+  font-size: 0.8rem;
+  color: var(--text-muted, rgba(255, 255, 255, 0.7));
 }
 
 .stats-chart-placeholder {
@@ -476,88 +572,6 @@ a{
   @media (max-width: $breakpoint-mobile) {
     font-size: 0.75rem;
   }
-}
-
-// Recently Played - using Bootstrap grid instead
-.recent-tracks-grid {
-  // Using Bootstrap 5 grid classes
-}
-
-.recent-track {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.recent-track-image {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: $border-radius;
-  margin-bottom: 12px;
-  overflow: hidden;
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-}
-
-.recent-track-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-
-  &:hover {
-    opacity: 1;
-    cursor: pointer;
-  }
-
-  i {
-    font-size: 2rem;
-    color: white;
-  }
-}
-
-.recent-track-title {
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin: 0 0 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  @media (max-width: $breakpoint-mobile) {
-    font-size: 0.85rem;
-  }
-}
-
-.recent-track-artist {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin: 0 0 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  @media (max-width: $breakpoint-mobile) {
-    font-size: 0.8rem;
-  }
-}
-
-.recent-track-time {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  opacity: 0.7;
 }
 
 // Call to Action Section

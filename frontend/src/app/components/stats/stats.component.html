@@ -71,27 +71,44 @@
             <div class="stats-panel-header">
               <h2 class="stats-panel-title">Top Artists</h2>
               <div class="stats-panel-actions">
-                <select class="stats-timeframe-select form-select">
-                  <option value="short_term" (click)="getTopArtists(TimeRange.SHORT_TERM)">Last 4 Weeks</option>
-                  <option value="medium_term" (click)="getTopArtists(TimeRange.MEDIUM_TERM)" selected>Last 6 Months</option>
-                  <option value="long_term" (click)="getTopArtists(TimeRange.LONG_TERM)">Last Year</option>
+                <select class="stats-timeframe-select form-select"
+                        (change)="getTopArtists($any($event.target).value)">
+                  <option [value]="TimeRange.SHORT_TERM">Last 4 Weeks</option>
+                  <option [value]="TimeRange.MEDIUM_TERM" selected>Last 6 Months</option>
+                  <option [value]="TimeRange.LONG_TERM">All Time</option>
                 </select>
               </div>
             </div>
             <div class="stats-panel-content">
               <ul class="stats-list list-unstyled">
-                <li class="stats-list-item" *ngFor="let artist of topArtists?.items?.slice(0, limit); let i = index">
-                  <div class="stats-rank">{{i+1}}</div>
-                  <div class="stats-item-image">
-                    <img src="{{artist.images[0].url}}" class="stats-artist-image">
-                  </div>
-                  <div class="stats-item-info">
-                    <h4 class="stats-item-name">{{artist.name}}</h4>
-                    <p class="stats-item-meta">{{artist.genres}}</p>
-                  </div>
-                </li>
+                @for (artist of visibleArtists(); track artist.id; let i = $index) {
+                  <li class="stats-list-item">
+                    <div class="stats-rank">{{ artistPage() * PAGE_SIZE + i + 1 }}</div>
+                    <div class="stats-item-image">
+                      <img [src]="artist.images[0]?.url" [alt]="artist.name" class="stats-artist-image" loading="lazy">
+                    </div>
+                    <div class="stats-item-info">
+                      <h4 class="stats-item-name">{{ artist.name }}</h4>
+                      <p class="stats-item-meta">{{ artistGenres().get(artist.id) }}</p>
+                    </div>
+                  </li>
+                }
               </ul>
-              <a href="#" class="stats-see-more">See More</a>
+              @if (artistPageCount() > 1) {
+                <div class="stats-pager">
+                  <button type="button" class="stats-pager-btn" aria-label="Previous page"
+                          [disabled]="artistPage() === 0"
+                          (click)="changePage(artistPage, artistPageCount(), -1)">
+                    <i class="bi bi-chevron-left"></i>
+                  </button>
+                  <span class="stats-pager-label">{{ artistPage() + 1 }} / {{ artistPageCount() }}</span>
+                  <button type="button" class="stats-pager-btn" aria-label="Next page"
+                          [disabled]="artistPage() === artistPageCount() - 1"
+                          (click)="changePage(artistPage, artistPageCount(), 1)">
+                    <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              }
             </div>
           </div>
         </div>
@@ -102,28 +119,48 @@
             <div class="stats-panel-header">
               <h2 class="stats-panel-title">Top Tracks</h2>
               <div class="stats-panel-actions">
-                <select class="stats-timeframe-select form-select">
-                  <option value="short_term" (click)="getTopTracks(limit, TimeRange.SHORT_TERM)">Last 4 Weeks</option>
-                  <option value="medium_term" (click)="getTopTracks(limit, TimeRange.MEDIUM_TERM)" selected>Last 6 Months</option>
-                  <option value="long_term" (click)="getTopTracks(limit, TimeRange.LONG_TERM)">All Time</option>
+                <select class="stats-timeframe-select form-select"
+                        (change)="getTopTracks($any($event.target).value)">
+                  <option [value]="TimeRange.SHORT_TERM">Last 4 Weeks</option>
+                  <option [value]="TimeRange.MEDIUM_TERM" selected>Last 6 Months</option>
+                  <option [value]="TimeRange.LONG_TERM">All Time</option>
                 </select>
               </div>
             </div>
             <div class="stats-panel-content">
               <ul class="stats-list list-unstyled">
-                <li class="stats-list-item" *ngFor="let track of topTracks?.items?.slice(0,limit); let i = index">
-                  <div class="stats-rank">{{i+1}}</div>
-                  <div class="stats-item-image">
-                    <img src="{{track.album.images[0].url}}" alt="Track Cover" class="stats-track-image">
-                  </div>
-                  <div class="stats-item-info">
-                    <h4 class="stats-item-name">{{track.name}}</h4>
-                    <p class="stats-item-meta" *ngFor="let artist of track.artists">{{artist.name}}</p> <!--todo artists-->
-                  </div>
-                </li>
+                @for (track of visibleTracks(); track track.id; let i = $index) {
+                  <li class="stats-list-item">
+                    <div class="stats-rank">{{ trackPage() * PAGE_SIZE + i + 1 }}</div>
+                    <div class="stats-item-image">
+                      <img [src]="track.album.images[0]?.url" alt="Track Cover" class="stats-track-image" loading="lazy">
+                    </div>
+                    <div class="stats-item-info">
+                      <h4 class="stats-item-name">{{ track.name }}</h4>
+                      <p class="stats-item-meta">
+                        @for (artist of track.artists; track artist.id; let last = $last) {
+                          <span>{{ artist.name }}{{ last ? '' : ', ' }}</span>
+                        }
+                      </p>
+                    </div>
+                  </li>
+                }
               </ul>
-              <a *ngIf="limit < 10" (click)="this.limit = 10" class="stats-see-more">See More</a>
-              <a *ngIf="limit > 5" (click)="this.limit = 5" class="stats-see-more">See Less</a>
+              @if (trackPageCount() > 1) {
+                <div class="stats-pager">
+                  <button type="button" class="stats-pager-btn" aria-label="Previous page"
+                          [disabled]="trackPage() === 0"
+                          (click)="changePage(trackPage, trackPageCount(), -1)">
+                    <i class="bi bi-chevron-left"></i>
+                  </button>
+                  <span class="stats-pager-label">{{ trackPage() + 1 }} / {{ trackPageCount() }}</span>
+                  <button type="button" class="stats-pager-btn" aria-label="Next page"
+                          [disabled]="trackPage() === trackPageCount() - 1"
+                          (click)="changePage(trackPage, trackPageCount(), 1)">
+                    <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              }
             </div>
           </div>
         </div>
@@ -131,34 +168,6 @@
 
       <!-- Genre Distribution -->
       <div class="row mt-lg g-4">
-        <div class="col-lg-6">
-          <div class="stats-panel">
-            <div class="stats-panel-header">
-              <h2 class="stats-panel-title">Genre Distribution</h2>
-            </div>
-            <div class="stats-panel-content">
-              <div class="stats-chart-container">
-                <div class="stats-chart-placeholder">
-<!--                  <div class="genre-distribution">
-                    <div  class="genre-bar" *ngFor="let genre of sortedGenres" [style.width.%]="genre.percentage">
-                      <span class="genre-name">{{ genre.genre }}</span>
-                      <span class="genre-percentage">{{ genre.percentage.toFixed(2) }}%</span>
-                    </div>
-                  </div>-->
-                  <canvas baseChart
-                          [type]="'pie'"
-                          [datasets]="pieChartDatasets"
-                          [labels]="pieChartLabels"
-                          [options]="pieChartOptions"
-                          [plugins]="pieChartPlugins"
-                          [legend]="pieChartLegend">
-                  </canvas>
-
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
 
         <!-- Mood Analysis -->
         <div class="col-lg-6">
@@ -206,29 +215,28 @@
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Recently Played -->
-      <div class="row mt-lg g-4">
-        <div class="col-12">
+        <!-- Top Genres -->
+        <div class="col-lg-6">
           <div class="stats-panel">
             <div class="stats-panel-header">
-              <h2 class="stats-panel-title">Recently Played</h2>
+              <h2 class="stats-panel-title">Top Genres</h2>
+              <span class="stats-panel-subtitle">Based on your top 5 artists of all time</span>
             </div>
             <div class="stats-panel-content">
-              <div class="recent-tracks-grid row row-cols-2 row-cols-md-3 row-cols-lg-6 g-4">
-                <div class="col" *ngFor="let recentTrack of recentTracks?.items">
-                  <div class="recent-track">
-                    <div class="recent-track-image">
-                      <img src="{{recentTrack.track.album.images[0].url}}" alt="Track Cover">
-                      <div class="recent-track-overlay">
-                        <i class="bi bi-play-fill"></i>
-                      </div>
-                    </div>
-                    <h4 class="recent-track-title">{{recentTrack.track.name}}</h4>
-                    <p class="recent-track-artist">{{recentTrack.track.artists[0].name}}</p> <!--todo artists-->
-                    <span class="recent-track-time">{{recentTrack.playedAt}}</span>
-                  </div>
+              <div class="stats-chart-container">
+                <ul *ngIf="genreBars.length > 0" class="genre-chart">
+                  <li class="genre-chart-row" *ngFor="let g of genreBars"
+                      [title]="g.count + ' of ' + GENRE_ARTIST_COUNT + ' top artists'">
+                    <span class="genre-chart-label">{{ g.genre }}</span>
+                    <span class="genre-chart-track">
+                      <span class="genre-chart-bar" [style.width.%]="g.width"></span>
+                    </span>
+                    <span class="genre-chart-value">{{ g.count }}</span>
+                  </li>
+                </ul>
+                <div *ngIf="genreBars.length === 0" class="stats-chart-placeholder">
+                  <p class="stats-item-meta">No genre data available.</p>
                 </div>
               </div>
             </div>
