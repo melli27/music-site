@@ -1,2 +1,102 @@
-<div class="music-profile-container">
-</div>
+<main class="page music-profile">
+  <header class="mp-head">
+    <h1 class="display">Your Music Profile</h1>
+    <p class="muted">Written by AI from your top artists, top tracks and genres of the last 6 months.</p>
+  </header>
+
+  <div class="mp-grid">
+    <div class="main-col">
+    <!-- Profile text -->
+    <article class="profile-card">
+      <p class="eyebrow">Your listener type</p>
+
+      <!-- Loading -->
+      <div class="loader" *ngIf="busy() && elapsed() !== null" role="status" aria-live="polite">
+        <div class="eq" aria-hidden="true">
+          <span *ngFor="let b of bars" [style.animation-delay.ms]="b * -180"></span>
+        </div>
+        <!-- re-created on every new text, so the fade-in plays again -->
+        <p class="step" *ngFor="let text of [loadingText()]">{{ text }}</p>
+        <div class="progress" aria-hidden="true"><span [style.width.%]="progress()"></span></div>
+        <p class="hint">This usually takes 5 to 15 seconds.</p>
+      </div>
+
+      <!-- Profile -->
+      <ng-container *ngIf="!busy() && profile() as p">
+        <h2 class="display type-name">{{ p.title }}</h2>
+        <div class="text">
+          <p *ngFor="let paragraph of p.paragraphs">{{ paragraph }}</p>
+        </div>
+        <ng-container *ngIf="p.tags.length">
+          <h3 class="tags-label">Your traits</h3>
+          <ul class="tags">
+            <li *ngFor="let tag of p.tags">{{ tag }}</li>
+          </ul>
+        </ng-container>
+        <p class="note">AI-generated text, may be inaccurate. Created on {{ p.createdAt | date:'MMMM d, y' }}.</p>
+      </ng-container>
+
+      <!-- Error (below the old profile if regenerating failed) -->
+      <div class="error" *ngIf="!busy() && error() as e" role="alert" [class.alone]="!profile()">
+        <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+        <div>
+          <p class="error-title">{{ e.title }}</p>
+          <p class="error-text">{{ e.text }}</p>
+          <button type="button" class="pill-btn" (click)="retry()">Try again</button>
+        </div>
+      </div>
+    </article>
+
+    <div class="actions">
+      <button type="button" class="pill-btn" (click)="regenerate()" [disabled]="busy()">
+        <i class="bi bi-arrow-clockwise" [class.spin]="busy()"></i>
+        {{ busy() && profile() ? 'Writing…' : 'Regenerate' }}
+      </button>
+      <button type="button" class="pill-btn primary" (click)="share()" [disabled]="busy() || !profile()">
+        <i class="bi" [class.bi-box-arrow-up]="!copied()" [class.bi-check2]="copied()"></i>
+        {{ copied() ? 'Copied to clipboard' : 'Share' }}
+      </button>
+    </div>
+    </div>
+
+    <!-- Data the profile is based on -->
+    <aside class="panel sources" *ngIf="profile() as p">
+      <h2 class="section-title">What your profile is based on</h2>
+
+      <ng-container *ngIf="p.topArtists.length">
+        <h3 class="label">Top artists</h3>
+        <div class="artists">
+          <div class="avatars">
+            <span class="avatar-img" *ngFor="let a of p.topArtists; let i = index"
+                  [style.background]="colors[i % colors.length]" [title]="a.name">
+              <img *ngIf="a.imageUrl" [src]="a.imageUrl" [alt]="a.name" loading="lazy">
+            </span>
+          </div>
+          <span class="muted" *ngIf="moreArtists(p) > 0">+ {{ moreArtists(p) }} more</span>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="p.topGenres.length">
+        <h3 class="label">Top genres</h3>
+        <ul class="chips">
+          <li *ngFor="let g of p.topGenres">{{ g }}</li>
+        </ul>
+      </ng-container>
+
+      <ng-container *ngIf="p.signatureTrack as t">
+        <h3 class="label">Your signature track</h3>
+        <div class="signature">
+          <span class="cover" [style.background]="colors[0]">
+            <img *ngIf="t.imageUrl" [src]="t.imageUrl" alt="" loading="lazy">
+          </span>
+          <span class="info">
+            <span class="ellipsis name">{{ t.name }}</span>
+            <span class="ellipsis muted">{{ t.artist }}</span>
+          </span>
+        </div>
+      </ng-container>
+
+      <a class="all-data" routerLink="/stats">All data in Statistics</a>
+    </aside>
+  </div>
+</main>

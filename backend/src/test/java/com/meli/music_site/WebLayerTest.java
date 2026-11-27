@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -97,7 +98,7 @@ class WebLayerTest {
     @Test
     void spotifyErrorStatusIsForwarded() throws Exception {
         when(spotifyService.getTopArtists(any(), any(), anyInt(), anyInt()))
-                .thenThrow(HttpClientErrorException.create(HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", null,
+                .thenThrow(HttpClientErrorException.create(HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", new HttpHeaders(),
                         "{\"error\":{\"status\":429}}".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
 
         mvc.perform(get("/stats/top-artists").param("timeRange", "short_term")

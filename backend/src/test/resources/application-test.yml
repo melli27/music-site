@@ -26,3 +26,7 @@ spring:
 
 freqblog:
   api-key: test-key
+
+gemini:
+  api-key: test-key
+  model: test-model

@@ -37,3 +37,9 @@ server:
 
 freqblog:
   api-key: ${FREQBLOG_API_KEY}
+
+gemini:
+  # optional: without a key the rest of the app works, only the music profile answers 503
+  api-key: ${GEMINI_API_KEY:}
+  # any Gemini model id that supports structured output; override with GEMINI_MODEL
+  model: ${GEMINI_MODEL:gemini-3.8-flash}

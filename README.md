@@ -10,6 +10,7 @@ Full-stack music analytics app that connects to Spotify via OAuth2, fetches user
 - Displays recently played tracks.
 - Analyses the mood (energy, positivity, danceability, acousticness) of your recent and top tracks and compares it with your 6-month average.
 - Shows genre shares of your top tracks.
+- Writes an AI music profile (listener type, short text, traits) from your top artists, tracks and genres of the last 6 months with the Gemini API.
 
 ## Tech Stack
 
@@ -53,7 +54,10 @@ DB_PASSWORD=your_db_password
 SPOTIFY_CLIENT_ID=your_spotify_client_id
 SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
 FREQBLOG_API_KEY=your_freqblog_api_key
+GEMINI_API_KEY=your_gemini_api_key
 ```
+
+`GEMINI_API_KEY` (from Google AI Studio) is optional: without it, only the music profile page is unavailable. The model can be changed with `GEMINI_MODEL` (default `gemini-3.8-flash`).
 
 How the values are used:
 
@@ -153,6 +157,10 @@ All endpoints are under /api/v1.
 - GET /playlists?limit=...&offset=...
 - POST /freqblog/bulk
   - Body: up to 200 `{track, artist, isrc}` items; returns FreqBlog audio features (cached in the database).
+- GET /music-profile
+  - Saved AI music profile of the user; generated with Gemini on the first call.
+- POST /music-profile/regenerate
+  - Writes a new profile from the current listening data.
 - POST /logout
 
 Limits follow Spotify's range (1-50); other values get `400`.
