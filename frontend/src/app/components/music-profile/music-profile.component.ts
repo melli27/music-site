@@ -1,4 +1,4 @@
-import {Component, computed, DestroyRef, inject, signal} from '@angular/core';
+import {Component, computed, DestroyRef, HostListener, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {DatePipe, NgFor, NgIf} from '@angular/common';
 import {RouterLink} from '@angular/router';
@@ -7,6 +7,8 @@ import {Observable, Subscription, timer} from 'rxjs';
 import {MusicProfileService} from '../../services/music-profile/music-profile.service';
 import {MusicProfile} from '../../dtos/MusicProfile';
 import {COVER_COLORS} from '../../utils/spotify';
+import {SpotifyService} from '../../services/spotify/spotify.service';
+import {createShareImage} from '../../utils/share-image';
 
 /** Status texts while the profile is written, shown from {@code at} ms on. */
 const LOADING_STEPS: { at: number; text: string }[] = [
@@ -57,16 +59,75 @@ export class MusicProfileComponent {
   /** Never quite reaches 100 %: we don't know how long Gemini takes. */
   progress = computed(() => 95 * (1 - Math.exp(-(this.elapsed() ?? 0) / 9000)));
 
-  /** true for a moment after the profile was copied */
-  copied = signal(false);
-  private copiedTimeout?: ReturnType<typeof setTimeout>;
+  /** Share popup: open while true, shows the generated image */
+  shareOpen = signal(false);
+  shareImageUrl = signal<string | null>(null);
+  shareImageError = signal(false);
+  private shareImage: Blob | null = null;
+  private username = '';
 
-  constructor(private musicProfileService: MusicProfileService) {
+  /** Native file sharing (mobile, Safari, Edge); otherwise the popup offers a download. */
+  readonly canShareFiles = typeof navigator !== 'undefined' && !!navigator.canShare &&
+    navigator.canShare({files: [new File([''], 'test.png', {type: 'image/png'})]});
+
+  constructor(private musicProfileService: MusicProfileService,
+              spotifyService: SpotifyService) {
     this.destroyRef.onDestroy(() => {
       this.ticker?.unsubscribe();
-      clearTimeout(this.copiedTimeout);
+      this.revokeImage();
+    });
+    spotifyService.profile$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: user => this.username = user.display_name || '',
+      error: () => this.username = ''
     });
     this.load(this.musicProfileService.get());
+  }
+
+  @HostListener('document:keydown.escape')
+  closeShare() {
+    this.shareOpen.set(false);
+  }
+
+  /** Opens the popup and draws the image (again only if the profile changed). */
+  async openShare() {
+    const p = this.profile();
+    if (!p) return;
+    this.shareOpen.set(true);
+    if (this.shareImageUrl() || this.shareImageError()) return;
+    try {
+      this.shareImage = await createShareImage({title: p.title, tags: p.tags, name: this.username});
+      this.shareImageUrl.set(URL.createObjectURL(this.shareImage));
+    } catch (e) {
+      console.error(e);
+      this.shareImageError.set(true);
+    }
+  }
+
+  /**
+   * Shares only the image via the native share sheet. No link: the page needs a login,
+   * others couldn't open it.
+   */
+  async shareImageFile() {
+    const p = this.profile();
+    if (!p || !this.shareImage) return;
+    const file = new File([this.shareImage], imageFileName(p), {type: 'image/png'});
+    try {
+      await navigator.share({files: [file]});
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return; // user closed the share sheet
+      console.error(e);
+      this.downloadImage();
+    }
+  }
+
+  downloadImage() {
+    const p = this.profile();
+    const url = this.shareImageUrl();
+    if (!p || !url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = imageFileName(p);
+    a.click();
   }
 
   regenerate() {
@@ -76,33 +137,6 @@ export class MusicProfileComponent {
 
   retry() {
     this.load(this.profile() ? this.musicProfileService.regenerate() : this.musicProfileService.get());
-  }
-
-  /**
-   * Shares the profile as text: native share sheet where available (mobile, Safari, Edge),
-   * otherwise copies it to the clipboard. No link: the page needs a login, others couldn't open it.
-   */
-  async share() {
-    const p = this.profile();
-    if (!p) return;
-    const text = shareText(p);
-    if (navigator.share) {
-      try {
-        await navigator.share({title: `My listener type: ${p.title}`, text});
-        return;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return; // user closed the share sheet
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      this.copied.set(true);
-      clearTimeout(this.copiedTimeout);
-      this.copiedTimeout = setTimeout(() => this.copied.set(false), 2500);
-    } catch (e) {
-      console.error(e);
-      this.error.set({title: 'Sharing failed', text: 'Your browser blocked sharing and copying. Please copy the text by hand.'});
-    }
   }
 
   /** Remaining top artists that are not shown as avatars. */
@@ -117,6 +151,7 @@ export class MusicProfileComponent {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profile => {
         this.profile.set(profile);
+        this.revokeImage();
         this.done();
       },
       error: (error: unknown) => {
@@ -125,6 +160,14 @@ export class MusicProfileComponent {
         this.done();
       }
     });
+  }
+
+  private revokeImage() {
+    const url = this.shareImageUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.shareImageUrl.set(null);
+    this.shareImageError.set(false);
+    this.shareImage = null;
   }
 
   private done() {
@@ -140,10 +183,11 @@ export class MusicProfileComponent {
   }
 }
 
-/** Plain-text version of the profile for sharing. */
-export function shareText(p: MusicProfile): string {
-  const traits = p.tags.length ? `\n\nMy traits: ${p.tags.join(' · ')}` : '';
-  return `My listener type: ${p.title}\n\n${p.paragraphs.join('\n\n')}${traits}\n\nWritten by moodify`;
+
+/** e.g. "moodify-the-midnight-explorer.png" */
+export function imageFileName(p: MusicProfile): string {
+  const slug = p.title.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `moodify-${slug || 'music-profile'}.png`;
 }
 
 /** User-facing explanation; the backend sends {code} for Gemini problems. */

@@ -27,12 +27,9 @@
         <div class="text">
           <p *ngFor="let paragraph of p.paragraphs">{{ paragraph }}</p>
         </div>
-        <ng-container *ngIf="p.tags.length">
-          <h3 class="tags-label">Your traits</h3>
-          <ul class="tags">
-            <li *ngFor="let tag of p.tags">{{ tag }}</li>
-          </ul>
-        </ng-container>
+        <ul class="tags" *ngIf="p.tags.length">
+          <li *ngFor="let tag of p.tags">{{ tag }}</li>
+        </ul>
         <p class="note">AI-generated text, may be inaccurate. Created on {{ p.createdAt | date:'MMMM d, y' }}.</p>
       </ng-container>
 
@@ -52,11 +49,48 @@
         <i class="bi bi-arrow-clockwise" [class.spin]="busy()"></i>
         {{ busy() && profile() ? 'Writing…' : 'Regenerate' }}
       </button>
-      <button type="button" class="pill-btn primary" (click)="share()" [disabled]="busy() || !profile()">
-        <i class="bi" [class.bi-box-arrow-up]="!copied()" [class.bi-check2]="copied()"></i>
-        {{ copied() ? 'Copied to clipboard' : 'Share' }}
+      <button type="button" class="pill-btn primary" (click)="openShare()" [disabled]="busy() || !profile()">
+        <i class="bi bi-box-arrow-up"></i>
+        Share
       </button>
     </div>
+    </div>
+
+    <!-- Share popup: preview of the image + share / download / copy text -->
+    <div class="share-backdrop" *ngIf="shareOpen() && profile() as p" (click)="closeShare()">
+      <div class="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title"
+           (click)="$event.stopPropagation()">
+        <div class="share-head">
+          <h2 id="share-title" class="section-title">Share your music profile</h2>
+          <button type="button" class="close-btn" (click)="closeShare()" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <div class="share-preview">
+          <img *ngIf="shareImageUrl() as url; else placeholder" [src]="url"
+               [alt]="'Share image: my listener type is ' + p.title">
+          <ng-template #placeholder>
+            <div class="preview-placeholder" role="status">
+              <ng-container *ngIf="!shareImageError(); else failed">
+                <i class="bi bi-arrow-clockwise spin" aria-hidden="true"></i> Creating image…
+              </ng-container>
+              <ng-template #failed>The image could not be created. Please try again later.</ng-template>
+            </div>
+          </ng-template>
+        </div>
+
+        <div class="share-actions">
+          <button *ngIf="canShareFiles" type="button" class="pill-btn primary" (click)="shareImageFile()"
+                  [disabled]="!shareImageUrl()">
+            <i class="bi bi-box-arrow-up"></i> Share image
+          </button>
+          <button type="button" class="pill-btn" [class.primary]="!canShareFiles" (click)="downloadImage()"
+                  [disabled]="!shareImageUrl()">
+            <i class="bi bi-download"></i> Download image
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Data the profile is based on -->
