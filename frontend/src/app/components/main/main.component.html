@@ -67,12 +67,12 @@
         <button type="button" class="pill-btn" disabled>Create profile</button>
       </div>
       <div class="panel small">
-        <div class="head-row"><h2>Playlists per Prompt</h2><span class="soon">Soon</span></div>
+        <div class="head-row"><h2>Playlist per Prompt</h2></div>
         <label for="prompt" class="muted">Describe what you want to hear</label>
-        <div class="prompt">
-          <input id="prompt" type="text" placeholder="Jazz for Saturday night, 130 BPM">
-          <button type="button" class="go" aria-label="Generate playlist"><i class="bi bi-arrow-right"></i></button>
-        </div>
+        <form class="prompt" (submit)="$event.preventDefault(); openPlaylist(promptInput.value)">
+          <input #promptInput id="prompt" type="text" maxlength="500" placeholder="Jazz for Saturday night, 130 BPM">
+          <button type="submit" class="go" aria-label="Generate playlist"><i class="bi bi-arrow-right"></i></button>
+        </form>
       </div>
     </div>
   </section>

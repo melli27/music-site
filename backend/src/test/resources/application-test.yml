@@ -29,4 +29,5 @@ freqblog:
 
 gemini:
   api-key: test-key
-  model: test-model
+  music-profile-model: test-model
+  playlist-model: test-model

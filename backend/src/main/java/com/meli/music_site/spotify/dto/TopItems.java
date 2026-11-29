@@ -18,4 +18,9 @@ public record TopItems<T>(
         int total,
         List<T> items
 ) {
+
+    /** The items of a page that may be missing (null page or null items = empty list). */
+    public static <T> List<T> itemsOf(TopItems<T> page) {
+        return page == null || page.items() == null ? List.of() : page.items();
+    }
 }

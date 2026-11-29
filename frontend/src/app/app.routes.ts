@@ -23,6 +23,11 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'playlist',
+    loadComponent: () => import('./components/playlist-prompt/playlist-prompt.component').then(m => m.PlaylistPromptComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'musicprofile',
     loadComponent: () => import('./components/music-profile/music-profile.component').then(m => m.MusicProfileComponent),
     canActivate: [authGuard]

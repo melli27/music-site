@@ -1,4 +1,4 @@
-package com.meli.music_site.profile;
+package com.meli.music_site.gemini;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +15,7 @@ import java.util.Map;
 @RestControllerAdvice
 public class GeminiErrorHandler {
 
-    static final int RETRY_AFTER_SECONDS = 60;
+    public static final int RETRY_AFTER_SECONDS = 60;
 
     @ExceptionHandler(GeminiException.class)
     public ResponseEntity<Map<String, String>> handleGeminiError(GeminiException e) {

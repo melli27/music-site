@@ -27,7 +27,7 @@ export class HomeComponent {
     {title: 'Top artists and tracks', text: 'Who and what is on top for you, for any time range.', icon: 'bi-graph-up'},
     {title: 'Mood analysis', text: 'How energetic, upbeat or calm your listening is right now.', icon: 'bi-speedometer2'},
     {title: 'Your music profile', text: 'An AI describes your taste based on your artists, tracks and genres.', icon: 'bi-stars', soon: true},
-    {title: 'Playlists per prompt', text: 'Type Techno for Saturday night, 130 BPM” and get a ready-made playlist.', icon: 'bi-list-stars', soon: true}
+    {title: 'Playlists per prompt', text: 'Type “Techno for Saturday night, 130 BPM” and get a ready-made playlist.', icon: 'bi-list-stars'}
   ];
 
   readonly steps = [

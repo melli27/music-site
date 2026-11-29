@@ -6,13 +6,19 @@ import com.meli.music_site.spotify.dto.RecentTracks;
 import com.meli.music_site.spotify.dto.SpotifyUser;
 import com.meli.music_site.spotify.dto.TopItems;
 import com.meli.music_site.spotify.dto.Track;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriBuilder;
 
 import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -65,6 +71,53 @@ public class SpotifyService {
             return uri.build();
         }, new ParameterizedTypeReference<>() {
         });
+    }
+
+    /** Track search; Spotify allows at most 10 results per call. */
+    public List<Track> searchTracks(@NonNull String token, String query, int limit) {
+        SearchResult result = get(token, uri -> uri.path("/search")
+                .queryParam("q", "{q}")
+                .queryParam("type", "track")
+                .queryParam("limit", Math.min(limit, 10))
+                .build(query), new ParameterizedTypeReference<>() {
+        });
+        return result == null || result.tracks() == null || result.tracks().items() == null ? List.of()
+                : result.tracks().items().stream().filter(Objects::nonNull).toList();
+    }
+
+    /** Creates a playlist for the logged-in user (needs the playlist-modify-* scope). */
+    public Playlist createPlaylist(@NonNull String token, String name, String description, boolean isPublic) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("description", description);
+        body.put("public", isPublic);
+        return restClient.post()
+                .uri("/me/playlists")
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(Playlist.class);
+    }
+
+    /** Appends tracks to a playlist, 100 per request (Spotify's limit). */
+    public void addPlaylistItems(@NonNull String token, String playlistId, List<String> uris) {
+        for (int from = 0; from < uris.size(); from += MAX_ITEMS_PER_REQUEST) {
+            List<String> chunk = uris.subList(from, Math.min(from + MAX_ITEMS_PER_REQUEST, uris.size()));
+            restClient.post()
+                    .uri("/playlists/{id}/items", playlistId)
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("uris", chunk))
+                    .retrieve()
+                    .toBodilessEntity();
+        }
+    }
+
+    static final int MAX_ITEMS_PER_REQUEST = 100;
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SearchResult(TopItems<Track> tracks) {
     }
 
     private static URI topItemsUri(UriBuilder uri, String type, TimeRange timeRange, int limit, int offset) {

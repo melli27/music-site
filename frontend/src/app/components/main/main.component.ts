@@ -1,6 +1,6 @@
 import {Component, OnInit, ViewChild} from '@angular/core';
 import {CommonModule} from '@angular/common';
-import {RouterLink} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {catchError, map, Observable, of, shareReplay, switchMap, tap} from 'rxjs';
 import {MiniPlayerComponent} from '../mini-player/mini-player.component';
 import {SpotifyService} from '../../services/spotify/spotify.service';
@@ -58,7 +58,14 @@ export class MainComponent implements OnInit {
   ];
 
   constructor(private spotifyService: SpotifyService,
-              private freqblogService: FreqblogService) {}
+              private freqblogService: FreqblogService,
+              private router: Router) {}
+
+  /** Opens the playlist page, which starts generating right away when a prompt is given. */
+  openPlaylist(prompt: string) {
+    const text = prompt.trim();
+    this.router.navigate(['/playlist'], text ? {queryParams: {prompt: text}} : {});
+  }
 
   ngOnInit() {
     this.getUserProfile();

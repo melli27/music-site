@@ -57,7 +57,7 @@ FREQBLOG_API_KEY=your_freqblog_api_key
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
-`GEMINI_API_KEY` (from Google AI Studio) is optional: without it, only the music profile page is unavailable. The model can be changed with `GEMINI_MODEL` (default `gemini-3.8-flash`).
+`GEMINI_API_KEY` (from Google AI Studio) is optional: without it, only the music profile page is unavailable. The models can be changed per feature with `GEMINI_MUSIC_PROFILE_MODEL` and `GEMINI_PLAYLIST_MODEL`; `GEMINI_FALLBACK_MODELS` (comma separated) is tried when a model is busy.
 
 How the values are used:
 
@@ -179,6 +179,7 @@ From backend:
 
 - ./mvnw test (or mvnw.cmd test on Windows); tests use an in-memory H2 database, so neither Docker nor `.env` is needed
 - ./mvnw spring-boot:run (or mvnw.cmd spring-boot:run on Windows)
+- npm start / npm test: shortcuts for the two commands above (Windows)
 
 ## Troubleshooting
 

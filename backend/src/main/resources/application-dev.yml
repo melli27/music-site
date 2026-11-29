@@ -23,7 +23,7 @@ spring:
           spotify:
             client-id: ${SPOTIFY_CLIENT_ID}
             client-secret: ${SPOTIFY_CLIENT_SECRET}
-            scope: user-read-private,user-read-email,playlist-read-private,user-top-read,user-read-recently-played # keep in sync with OpenApiConfig
+            scope: user-read-private,user-read-email,playlist-read-private,playlist-modify-private,user-top-read,user-read-recently-played # keep in sync with OpenApiConfig
             authorization-grant-type: authorization_code
             redirect-uri: "http://127.0.0.1:8080/api/v1/login/oauth2/code/spotify"
         provider:
@@ -39,7 +39,22 @@ freqblog:
   api-key: ${FREQBLOG_API_KEY}
 
 gemini:
-  # optional: without a key the rest of the app works, only the music profile answers 503
+  # without a key the rest of the app works, only the music profile answers 503
   api-key: ${GEMINI_API_KEY:}
-  # any Gemini model id that supports structured output; override with GEMINI_MODEL
-  model: ${GEMINI_MODEL:gemini-3.8-flash}
+  # shared by all features: asked in this order when a model is busy (503), rate limited (429) or too slow;
+  # empty = retry the same model
+  fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.6-flash,gemini-3.5-flash-lite}
+
+  # music profile: first model (any id that supports structured output), then the fallback models above
+  music-profile-model: ${GEMINI_MUSIC_PROFILE_MODEL:gemini-3.6-flash}
+  # thinking (low / medium / high, empty = model default "high": most thorough, but slow)
+  music-profile-thinking-level: ${GEMINI_MUSIC_PROFILE_THINKING:medium}
+  # read timeout per model
+  music-profile-timeout-seconds: ${GEMINI_MUSIC_PROFILE_TIMEOUT_SECONDS:90}
+
+  # playlist per prompt: first model, then the fallback models above
+  playlist-model: ${GEMINI_PLAYLIST_MODEL:gemini-3.8-flash}
+  # thinking (low / medium / high, empty = model default "high", which is very slow)
+  playlist-thinking-level: ${GEMINI_PLAYLIST_THINKING:low}
+  # per model: a model that takes longer is skipped and the next one is asked
+  playlist-timeout-seconds: ${GEMINI_PLAYLIST_TIMEOUT_SECONDS:25}

@@ -20,4 +20,9 @@ public record Artist(
         String type,
         String uri
 ) {
+
+    /** Artist picture as a thumbnail, null if there is none. */
+    public String imageUrl() {
+        return Image.thumbnailUrl(images);
+    }
 }

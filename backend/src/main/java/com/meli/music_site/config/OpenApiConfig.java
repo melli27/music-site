@@ -13,7 +13,7 @@ import io.swagger.v3.oas.annotations.servers.Server;
 @OpenAPIDefinition(
         info = @Info(
                 title = "Moodify API",
-                description = "Backend for Moodify: Spotify statistics and FreqBlog mood analysis",
+                description = "Backend for Moodify: Spotify statistics, FreqBlog mood analysis and AI playlists",
                 version = "1.0"
         ),
         servers = @Server(description = "Local", url = "http://127.0.0.1:8080/api/v1"),
@@ -32,6 +32,7 @@ import io.swagger.v3.oas.annotations.servers.Server;
                                 @OAuthScope(name = "user-read-private", description = "Profile (country, product)"),
                                 @OAuthScope(name = "user-read-email", description = "Email address"),
                                 @OAuthScope(name = "playlist-read-private", description = "Private playlists"),
+                                @OAuthScope(name = "playlist-modify-private", description = "Create private playlists"),
                                 @OAuthScope(name = "user-top-read", description = "Top artists and tracks"),
                                 @OAuthScope(name = "user-read-recently-played", description = "Recently played tracks")
                         }

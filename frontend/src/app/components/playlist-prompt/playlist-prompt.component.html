@@ -1,0 +1,178 @@
+<main class="page playlist-page">
+  <div class="pp-grid">
+
+    <!-- Left: prompt and options -->
+    <section class="left">
+      <header class="pp-head">
+        <h1 class="display">Playlist per Prompt</h1>
+        <p class="muted">Describe an occasion, genre, tempo or mood. The AI suggests tracks, you decide what stays.</p>
+      </header>
+
+      <form class="panel prompt-card" (submit)="$event.preventDefault(); generate()">
+        <label for="pp-prompt" class="field-label">What do you want to hear?</label>
+        <textarea id="pp-prompt" name="prompt" rows="3" [maxLength]="maxPromptLength"
+          placeholder="Techno for Saturday night, 130 BPM" [(ngModel)]="prompt"
+          (keydown.enter)="$event.preventDefault(); generate()"></textarea>
+
+        <p class="field-label sub">Ideas</p>
+        <div class="ideas">
+          <button type="button" class="idea" *ngFor="let idea of ideas" (click)="useIdea(idea)">{{ idea }}</button>
+        </div>
+
+        <label class="check">
+          <input type="checkbox" name="useTaste" [checked]="useTaste()"
+            (change)="useTaste.set($any($event.target).checked)">
+          <span class="box" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+          Include my taste
+        </label>
+
+        <p class="field-label sub" id="pp-familiarity">How familiar?</p>
+        <div class="seg familiarity" role="group" aria-labelledby="pp-familiarity" [class.off]="!useTaste()">
+          <button type="button" *ngFor="let f of familiarityOptions" [class.on]="familiarity() === f.value"
+            [attr.aria-pressed]="familiarity() === f.value" [disabled]="!useTaste()"
+            (click)="familiarity.set(f.value)">{{ f.label }}</button>
+        </div>
+        <p class="hint" *ngIf="!useTaste()">Needs your taste: without it, the AI doesn't know what you already listen
+          to.</p>
+
+        <div class="submit-row">
+          <label class="length">
+            <span class="field-label">Length</span>
+            <span class="select">
+              <select name="count" [ngModel]="count()" (ngModelChange)="count.set(+$event)">
+                <option *ngFor="let n of lengths" [value]="n">{{ n }} tracks</option>
+              </select>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </span>
+          </label>
+          <button type="submit" class="pill-btn primary get" [disabled]="!prompt.trim() || busy() !== null">
+            <i class="bi bi-stars" [class.pulse]="busy() === 'generate'"></i>
+            {{ busy() === 'generate' ? 'Working…' : 'Get suggestions' }}
+          </button>
+        </div>
+      </form>
+
+      <div class="detected" *ngIf="detected().length || refinements().length">
+        <p class="field-label sub">Detected from your prompt</p>
+        <ul class="chips">
+          <li *ngFor="let d of detected()">{{ d.label }}: {{ d.value }}</li>
+          <li *ngFor="let r of refinements()" class="refined"><i class="bi bi-sliders"></i> {{ r }}</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Right: the playlist draft -->
+    <section class="panel playlist" aria-live="polite">
+
+      <!-- Error -->
+      <div class="error" *ngIf="error() as e" role="alert">
+        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+        <div>
+          <p class="error-title">{{ e.title }}</p>
+          <p class="error-text">{{ e.text }}</p>
+        </div>
+        <button type="button" class="close-btn" (click)="error.set(null)" aria-label="Dismiss"><i
+            class="bi bi-x-lg"></i></button>
+      </div>
+
+      <!-- Loading a new playlist -->
+      <div class="state" *ngIf="busy() === 'generate' || busy() === 'refine'; else content" role="status">
+        <div class="eq" aria-hidden="true"><span *ngFor="let b of bars" [style.animation-delay.ms]="b * -180"></span>
+        </div>
+        <!-- re-created on every new text, so the fade-in plays again -->
+        <p class="state-title step" *ngFor="let text of [loadingText()]">{{ text }}</p>
+        <div class="progress" aria-hidden="true"><span [style.width.%]="progress()"></span></div>
+        <p class="muted">This usually takes 10 to 20 seconds.</p>
+      </div>
+
+      <ng-template #content>
+        <!-- Nothing yet -->
+        <div class="state" *ngIf="!hasPlaylist(); else draft">
+          <div class="mosaic big empty" aria-hidden="true">
+            <span *ngFor="let c of [0, 1, 2, 3]" [style.background]="colors[c]"></span>
+          </div>
+          <p class="state-title">Your playlist appears here</p>
+          <p class="muted">Describe what you want to hear, or pick one of the ideas.</p>
+        </div>
+
+        <ng-template #draft>
+          <header class="pl-head">
+            <div class="mosaic" aria-hidden="true">
+              <span *ngFor="let img of covers(); let i = index" [style.background]="colors[i % colors.length]">
+                <img *ngIf="img" [src]="img" alt="">
+              </span>
+            </div>
+            <div class="pl-info">
+              <p class="status" *ngIf="!saved()">Draft · not saved yet</p>
+              <p class="status saved" *ngIf="saved()"><i class="bi bi-check-circle-fill"></i> Saved in Spotify</p>
+              <input class="display pl-name" aria-label="Playlist name" maxlength="100" [value]="name()"
+                (input)="renamed($any($event.target).value)">
+              <p class="muted meta">{{ tracks().length }} tracks · {{ minutes() }} min</p>
+            </div>
+          </header>
+
+          <div class="list-head">
+            <span>{{ tracks().length }} {{ tracks().length === 1 ? 'track' : 'tracks' }}</span>
+            <span>Click a cover to listen</span>
+          </div>
+
+          <ul class="tracks" #trackList>
+            <li *ngFor="let t of tracks(); let i = index; trackBy: trackById" [class.active]="t.id === activeId">
+              <button type="button" class="cover" [style.background]="colors[i % colors.length]" (click)="play(t)"
+                [attr.aria-label]="(t.id === activeId && isPlaying ? 'Pause ' : 'Play ') + t.name">
+                <img *ngIf="t.imageUrl" [src]="t.imageUrl" alt="" loading="lazy">
+                <i class="bi" [class.bi-play-fill]="!(t.id === activeId && isPlaying)"
+                  [class.bi-pause-fill]="t.id === activeId && isPlaying"></i>
+              </button>
+              <span class="info">
+                <span class="ellipsis name">{{ t.name }}</span>
+                <span class="ellipsis muted">{{ t.artist }}</span>
+              </span>
+              <span class="known" *ngIf="t.known">Known</span>
+              <button type="button" class="remove" (click)="remove(t)" [attr.aria-label]="'Remove ' + t.name"
+                title="Remove">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </li>
+            <li class="empty-list" *ngIf="!tracks().length">
+              All tracks removed. Get more suggestions or start a new playlist.
+            </li>
+            <li class="more-row">
+              <button type="button" class="more" (click)="more()" [disabled]="busy() !== null">
+                <i class="bi" [class.bi-plus-lg]="busy() !== 'more'" [class.bi-arrow-clockwise]="busy() === 'more'"
+                  [class.spin]="busy() === 'more'"></i>
+                {{ busy() === 'more' ? moreText() : 'More suggestions' }}
+              </button>
+            </li>
+          </ul>
+
+          <footer class="pl-foot">
+            <form class="refine" (submit)="$event.preventDefault(); refine()">
+              <input type="text" name="refine" [(ngModel)]="refineText" maxlength="200"
+                placeholder="Refine: “a bit darker”, “more vocals” …" aria-label="Refine the playlist"
+                [disabled]="busy() !== null">
+              <button type="submit" class="refine-go" aria-label="Refine"
+                [disabled]="!refineText.trim() || busy() !== null">
+                <i class="bi bi-arrow-right"></i>
+              </button>
+            </form>
+            <a *ngIf="saved() as s; else createBtn" class="pill-btn primary lg" [href]="s.url" target="_blank"
+              rel="noopener">
+              <i class="bi bi-spotify"></i> Open in Spotify
+            </a>
+            <ng-template #createBtn>
+              <button type="button" class="pill-btn primary lg" (click)="save()"
+                [disabled]="!tracks().length || busy() !== null">
+                <i class="bi" [class.bi-plus-lg]="busy() !== 'save'" [class.bi-arrow-clockwise]="busy() === 'save'"
+                  [class.spin]="busy() === 'save'"></i>
+                {{ busy() === 'save' ? 'Creating…' : 'Create in Spotify' }}
+              </button>
+            </ng-template>
+          </footer>
+        </ng-template>
+      </ng-template>
+    </section>
+  </div>
+</main>
+
+<app-mini-player (playingChange)="isPlaying = $event" (closed)="activeId = null"></app-mini-player>

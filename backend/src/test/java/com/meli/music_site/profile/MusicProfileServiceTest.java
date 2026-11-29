@@ -1,6 +1,7 @@
 package com.meli.music_site.profile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meli.music_site.gemini.GeminiClient;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.meli.music_site.freqblog.FreqblogService;
 import com.meli.music_site.spotify.SpotifyService;
@@ -76,7 +77,7 @@ class MusicProfileServiceTest {
                 when(spotify.getTopTracks(eq("token"), eq(MusicProfileService.TIME_RANGE), anyInt(), eq(0)))
                                 .thenReturn(page(List.of(track("María También", "Khruangbin", "2018-01-26"))));
                 when(freqblog.bulkLookup(any())).thenThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
-                when(gemini.generateJson(anyString(), anyString(), any())).thenReturn(ANSWER);
+                when(gemini.generate(anyString(), anyString(), any(), any())).thenReturn(answer(ANSWER));
         }
 
         @Test
@@ -96,7 +97,7 @@ class MusicProfileServiceTest {
                 assertThat(profile.createdAt()).isEqualTo(NOW);
 
                 ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
-                verify(gemini).generateJson(anyString(), prompt.capture(), any());
+                verify(gemini).generate(anyString(), prompt.capture(), any(), any());
                 assertThat(prompt.getValue())
                                 .contains("1. Khruangbin (psychedelic soul, neo-soul)")
                                 .contains("1. María También - Khruangbin (2018)")
@@ -109,7 +110,7 @@ class MusicProfileServiceTest {
                 MusicProfile cached = service.getProfile("token", "user1", false);
                 service.getProfile("token", "user1", true);
 
-                verify(gemini, times(2)).generateJson(anyString(), anyString(), any());
+                verify(gemini, times(2)).generate(anyString(), anyString(), any(), any());
                 assertThat(cached.title()).isEqualTo("The Genre-Hopping Daydreamer");
                 assertThat(cached.createdAt()).isEqualTo(NOW);
                 assertThat(repository.count()).isEqualTo(1);
@@ -124,12 +125,12 @@ class MusicProfileServiceTest {
                                 .isInstanceOfSatisfying(ResponseStatusException.class,
                                                 e -> assertThat(e.getStatusCode())
                                                                 .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY));
-                verify(gemini, times(0)).generateJson(anyString(), anyString(), any());
+                verify(gemini, times(0)).generate(anyString(), anyString(), any(), any());
         }
 
         @Test
         void invalidGeminiAnswerIsBadGateway() {
-                when(gemini.generateJson(anyString(), anyString(), any())).thenReturn("not json");
+                when(gemini.generate(anyString(), anyString(), any(), any())).thenReturn(answer("not json"));
 
                 assertThatThrownBy(() -> service.getProfile("token", "user1", false))
                                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -139,9 +140,9 @@ class MusicProfileServiceTest {
 
         @Test
         void genreNamesAreFormattedForDisplay() {
-                assertThat(MusicProfileService.displayGenre("uk hip hop")).isEqualTo("UK Hip Hop");
-                assertThat(MusicProfileService.displayGenre("neo-soul")).isEqualTo("Neo-Soul");
-                assertThat(MusicProfileService.displayGenre("R&B")).isEqualTo("R&B");
+                assertThat(TopGenres.displayName("uk hip hop")).isEqualTo("UK Hip Hop");
+                assertThat(TopGenres.displayName("neo-soul")).isEqualTo("Neo-Soul");
+                assertThat(TopGenres.displayName("R&B")).isEqualTo("R&B");
         }
 
         private static Artist artist(String name, int popularity, String... genres) {
@@ -158,6 +159,10 @@ class MusicProfileServiceTest {
                 return new Track(album, List.of(artist(artist, 50)), 1, 200000, false, null, null, null, name, true,
                                 name,
                                 50, null, 1, "track", null, false);
+        }
+
+        private static GeminiClient.Answer answer(String json) {
+                return new GeminiClient.Answer(json, "test-model");
         }
 
         private static <T> TopItems<T> page(List<T> items) {
