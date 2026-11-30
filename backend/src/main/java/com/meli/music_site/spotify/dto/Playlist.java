@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
@@ -17,10 +17,21 @@ public record Playlist(
         List<Image> images,
         ExternalUrls externalUrls,
         Owner owner,
-        // Spotify renamed "tracks" to "items" on playlist objects; accept both
-        @JsonAlias({"tracks", "items"}) TracksRef tracks,
+        TracksRef tracks,
+        /*
+         * Spotify renamed "tracks" to "items" on playlist objects, and some responses (e.g. creating a playlist)
+         * contain both. Two fields instead of @JsonAlias: Jackson can't set a record field twice.
+         * Only read from Spotify; the frontend gets "tracks".
+         */
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) TracksRef items,
         String uri
 ) {
+
+    public Playlist {
+        if (tracks == null) {
+            tracks = items;
+        }
+    }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonIgnoreProperties(ignoreUnknown = true)

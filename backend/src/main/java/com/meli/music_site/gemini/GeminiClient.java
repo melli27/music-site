@@ -217,9 +217,30 @@ public class GeminiClient {
         Set<String> chain = new LinkedHashSet<>();
         chain.add(requested);
         chain.addAll(fallbackModels);
-        return chain.size() == 1
-                ? retrySameModel(client, body, requested)
-                : tryEachModel(client, body, List.copyOf(chain));
+        String thinking = thinkingLabel(options);
+        log.info("Gemini request: models {} (in this order), thinking level {}, max output tokens {}, timeout {} s",
+                chain, thinking, options.maxOutputTokens() == null ? "model default" : options.maxOutputTokens(),
+                options.timeoutSeconds() == null ? DEFAULT_TIMEOUT_SECONDS : options.timeoutSeconds());
+        long start = System.nanoTime();
+        Answer answer = chain.size() == 1
+                ? retrySameModel(client, body, requested, thinking)
+                : tryEachModel(client, body, List.copyOf(chain), thinking);
+        log.info("Gemini request done: answer from {} after {} ms in total", answer.model(), millisSince(start));
+        return answer;
+    }
+
+    private static String thinkingLabel(Options options) {
+        return options.hasThinking() ? "\"" + options.thinkingLevel().trim() + "\"" : "model default";
+    }
+
+    /** Why a model gave no answer, for the log. */
+    private static String failure(GeminiException e) {
+        String reason = switch (e.getGeminiReason()) {
+            case OVERLOADED -> "busy";
+            case RATE_LIMITED -> "rate limited";
+            default -> "failed";
+        };
+        return e.getUpstreamStatus() > 0 ? reason + " (" + e.getUpstreamStatus() + ")" : reason;
     }
 
     /**
@@ -227,27 +248,35 @@ public class GeminiClient {
      * model is skipped right away,
      * without a pause: an overloaded model often stays busy for minutes.
      */
-    private Answer tryEachModel(RestClient client, Map<String, Object> body, List<String> chain) {
+    private Answer tryEachModel(RestClient client, Map<String, Object> body, List<String> chain, String thinking) {
         GeminiException last = null;
         for (int i = 0; i < chain.size(); i++) {
             String current = chain.get(i);
+            String step = "model " + (i + 1) + "/" + chain.size();
             long start = System.nanoTime();
+            String outcome;
             try {
-                return new Answer(sendOnce(client, body, current, i + 1, chain.size(), start), current);
+                return new Answer(sendOnce(client, body, current, step, thinking, start), current);
             } catch (GeminiException e) {
                 if (e.getGeminiReason() != GeminiException.Reason.OVERLOADED
                         && e.getGeminiReason() != GeminiException.Reason.RATE_LIMITED) {
+                    log.warn("Gemini {} ({}) {} after {} ms: {}, not trying other models", current, step,
+                            failure(e), millisSince(start), e.getReason());
                     throw e;
                 }
                 last = e;
+                outcome = failure(e);
             } catch (RestClientException e) {
                 failIfUnreadable(e);
-                log.warn("Gemini {} {} after {} ms", current, isTimeout(e) ? "timed out" : "unreachable",
-                        millisSince(start));
+                outcome = isTimeout(e) ? "timed out" : "unreachable";
                 last = new GeminiException(GeminiException.Reason.OVERLOADED, "Gemini timed out or unreachable");
             }
             if (i + 1 < chain.size()) {
-                log.info("Gemini {} is busy, switching to {}", current, chain.get(i + 1));
+                log.warn("Gemini {} ({}) {} after {} ms, asking {} next", current, step, outcome,
+                        millisSince(start), chain.get(i + 1));
+            } else {
+                log.warn("Gemini {} ({}) {} after {} ms, no more models to try", current, step, outcome,
+                        millisSince(start));
             }
         }
         log.warn("All Gemini models are busy: {}", chain);
@@ -259,12 +288,14 @@ public class GeminiClient {
      * No fallback models: the same model is asked again after growing pauses while
      * it is overloaded.
      */
-    private Answer retrySameModel(RestClient client, Map<String, Object> body, String current) {
+    private Answer retrySameModel(RestClient client, Map<String, Object> body, String current, String thinking) {
         for (int attempt = 1;; attempt++) {
+            String step = "attempt " + attempt + "/" + MAX_ATTEMPTS;
             long start = System.nanoTime();
             try {
-                return new Answer(sendOnce(client, body, current, attempt, MAX_ATTEMPTS, start), current);
+                return new Answer(sendOnce(client, body, current, step, thinking, start), current);
             } catch (GeminiException e) {
+                log.warn("Gemini {} ({}) {} after {} ms", current, step, failure(e), millisSince(start));
                 if (!e.isRetryable() || attempt >= MAX_ATTEMPTS) {
                     throw e;
                 }
@@ -318,9 +349,9 @@ public class GeminiClient {
         return false;
     }
 
-    private String sendOnce(RestClient client, Map<String, Object> body, String model, int attempt, int of,
-            long start) {
-        log.info("Asking Gemini model {} (attempt {}/{})…", model, attempt, of);
+    private String sendOnce(RestClient client, Map<String, Object> body, String model, String step,
+            String thinking, long start) {
+        log.info("Asking Gemini model {} ({}, thinking level {})...", model, step, thinking);
         GenerateResponse response = client.post()
                 .uri("/models/{model}:generateContent", model)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -334,11 +365,12 @@ public class GeminiClient {
         String finishReason = response == null || response.candidates() == null || response.candidates().isEmpty()
                 ? null
                 : response.candidates().getFirst().finishReason();
-        log.info("Gemini {} answered in {} ms (attempt {}/{}): finish {}, prompt {} / thinking {} / answer {} tokens",
-                model, millisSince(start), attempt, of, finishReason,
-                usage == null ? null : usage.promptTokenCount(),
-                usage == null ? null : usage.thoughtsTokenCount(),
-                usage == null ? null : usage.candidatesTokenCount());
+        // Gemini leaves a count out when it is 0 (e.g. no thinking tokens when the model didn't think)
+        log.info("Gemini {} answered in {} ms ({}): finish {}, tokens: prompt {}, thinking {}, answer {}",
+                model, millisSince(start), step, finishReason,
+                usage == null ? 0 : orZero(usage.promptTokenCount()),
+                usage == null ? 0 : orZero(usage.thoughtsTokenCount()),
+                usage == null ? 0 : orZero(usage.candidatesTokenCount()));
         if ("MAX_TOKENS".equals(finishReason)) {
             throw new GeminiException(GeminiException.Reason.FAILED, "Gemini answer was cut off (MAX_TOKENS)");
         }
@@ -385,6 +417,10 @@ public class GeminiClient {
             }
         }
         return text;
+    }
+
+    private static int orZero(Integer count) {
+        return count == null ? 0 : count;
     }
 
     private static long millisSince(long startNanos) {

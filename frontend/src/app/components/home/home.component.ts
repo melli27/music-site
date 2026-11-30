@@ -1,5 +1,5 @@
 import {Component} from '@angular/core';
-import {NgClass, NgFor, NgIf} from '@angular/common';
+import {NgClass, NgFor} from '@angular/common';
 import {LOGIN_URL} from '../../config';
 import {SAMPLE_MOOD} from '../../mocks/mood.mock';
 
@@ -7,7 +7,7 @@ import {SAMPLE_MOOD} from '../../mocks/mood.mock';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [NgFor, NgIf, NgClass],
+  imports: [NgFor, NgClass],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
@@ -26,7 +26,7 @@ export class HomeComponent {
     {title: 'Recently played', text: 'Your latest tracks in one row, playable right here.', icon: 'bi-music-note-beamed'},
     {title: 'Top artists and tracks', text: 'Who and what is on top for you, for any time range.', icon: 'bi-graph-up'},
     {title: 'Mood analysis', text: 'How energetic, upbeat or calm your listening is right now.', icon: 'bi-speedometer2'},
-    {title: 'Your music profile', text: 'An AI describes your taste based on your artists, tracks and genres.', icon: 'bi-stars', soon: true},
+    {title: 'Your music profile', text: 'An AI describes your taste based on your artists, tracks and genres.', icon: 'bi-stars'},
     {title: 'Playlists per prompt', text: 'Type “Techno for Saturday night, 130 BPM” and get a ready-made playlist.', icon: 'bi-list-stars'}
   ];
 

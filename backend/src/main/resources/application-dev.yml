@@ -48,7 +48,7 @@ gemini:
   # music profile: first model (any id that supports structured output), then the fallback models above
   music-profile-model: ${GEMINI_MUSIC_PROFILE_MODEL:gemini-3.6-flash}
   # thinking (low / medium / high, empty = model default "high": most thorough, but slow)
-  music-profile-thinking-level: ${GEMINI_MUSIC_PROFILE_THINKING:medium}
+  music-profile-thinking-level: ${GEMINI_MUSIC_PROFILE_THINKING:low}
   # read timeout per model
   music-profile-timeout-seconds: ${GEMINI_MUSIC_PROFILE_TIMEOUT_SECONDS:90}
 

@@ -84,6 +84,9 @@ public class MusicProfileService {
                 return saved;
             }
         }
+        log.info("Music profile of {}: {}, gathering top {} artists and {} tracks from Spotify and their audio "
+                + "features from FreqBlog...", userId, regenerate ? "regenerating" : "no saved profile",
+                ARTIST_LIMIT, TRACK_LIMIT);
         MusicProfile profile = generate(token);
         repository.save(new MusicProfileEntry(userId, write(profile), profile.createdAt()));
         return profile;
@@ -98,10 +101,9 @@ public class MusicProfileService {
         }
         List<FreqblogTrack> features = audioFeatures(tracks);
         List<String> genres = TopGenres.of(artists, features, GENRE_COUNT);
-
-        GeminiClient.Answer answer = geminiClient.generate(MusicProfilePrompt.SYSTEM_INSTRUCTION,
-                MusicProfilePrompt.build(artists, tracks, features, genres), MusicProfilePrompt.RESPONSE_SCHEMA,
-                geminiOptions);
+        String prompt = MusicProfilePrompt.build(artists, tracks, features, genres);
+        GeminiClient.Answer answer = geminiClient.generate(MusicProfilePrompt.SYSTEM_INSTRUCTION, prompt,
+                MusicProfilePrompt.RESPONSE_SCHEMA, geminiOptions);
         GeneratedText text = parse(answer.json());
 
         List<MusicProfile.ArtistRef> shownArtists = artists.stream().limit(SHOWN_ARTISTS)

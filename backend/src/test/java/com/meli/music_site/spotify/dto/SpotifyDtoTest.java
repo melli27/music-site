@@ -35,6 +35,22 @@ class SpotifyDtoTest {
     }
 
     @Test
+    void playlistReadsTracksAndItemsAndSendsTracks() throws Exception {
+        // creating a playlist returns both keys
+        Playlist both = mapper.readValue("""
+                {"id": "p1", "tracks": {"href": "t", "total": 3}, "items": {"href": "i", "total": 3}}""",
+                Playlist.class);
+        Playlist onlyItems = mapper.readValue("""
+                {"id": "p2", "items": {"href": "i", "total": 5}}""", Playlist.class);
+
+        assertThat(both.tracks().href()).isEqualTo("t");
+        assertThat(onlyItems.tracks().total()).isEqualTo(5);
+        JsonNode json = mapper.valueToTree(onlyItems);
+        assertThat(json.get("tracks").get("total").asInt()).isEqualTo(5);
+        assertThat(json.has("items")).isFalse();
+    }
+
+    @Test
     void helpersAreNotSentToTheFrontend() throws Exception {
         Track track = mapper.readValue("""
                 {"name": "x", "artists": [{"name": "a", "images": []}], "album": {"images": []}}""", Track.class);

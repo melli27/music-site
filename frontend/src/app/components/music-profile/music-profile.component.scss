@@ -24,7 +24,7 @@ $eyebrow: #4E6A0E; // dark olive: the lime accent has no contrast on paper
   @media (max-width: 960px) { grid-template-columns: minmax(0, 1fr); }
 }
 
-// Profile card: sized so a full profile (title + 2 paragraphs + tags) fits on a laptop screen
+// Profile card: sized so a full profile (title + 3 paragraphs + tags) fits on a laptop screen
 .profile-card {
   background: $paper; color: $ink; border-radius: 22px;
   padding: clamp(22px, 3vw, 36px);

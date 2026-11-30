@@ -46,7 +46,7 @@ class MusicProfileServiceTest {
         private static final Instant NOW = Instant.parse("2026-11-26T12:00:00Z");
         private static final String ANSWER = """
                         {"title": "The Genre-Hopping Daydreamer",
-                         "paragraphs": ["First paragraph.", "Second paragraph.", "Third one is dropped."],
+                         "paragraphs": ["First paragraph.", "Second paragraph.", "Third paragraph.", "Fourth one is dropped."],
                          "tags": ["Atmospheric", "Genre Hopper", " ", "Loyal Listener", "Curious", "Too many"]}""";
 
         @Autowired
@@ -85,7 +85,7 @@ class MusicProfileServiceTest {
                 MusicProfile profile = service.getProfile("token", "user1", false);
 
                 assertThat(profile.title()).isEqualTo("The Genre-Hopping Daydreamer");
-                assertThat(profile.paragraphs()).containsExactly("First paragraph.", "Second paragraph.");
+                assertThat(profile.paragraphs()).containsExactly("First paragraph.", "Second paragraph.", "Third paragraph.");
                 assertThat(profile.tags()).containsExactly("Atmospheric", "Genre Hopper", "Loyal Listener", "Curious");
                 assertThat(profile.topArtists()).extracting(MusicProfile.ArtistRef::name)
                                 .containsExactly("Khruangbin", "Nala Sinephro", "Little Simz", "Rosalía");

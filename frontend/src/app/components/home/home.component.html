@@ -3,7 +3,7 @@
     <p class="chip">Works with your Spotify account</p>
     <h1 class="display">What your listening says about you.</h1>
     <p class="lead">See your top artists, tracks and genres, find out what mood you have been listening in lately,
-      and soon get playlists built from a simple description.</p>
+      let an AI describe your taste and get playlists built from a simple description.</p>
     <div class="actions">
       <a class="pill-btn primary lg" [href]="loginUrl"><i class="bi bi-spotify"></i> Log in with Spotify</a>
       <a class="pill-btn lg" href="#how">How it works</a>
@@ -44,7 +44,6 @@
       <div class="panel feature" *ngFor="let f of features">
         <div class="feature-top">
           <span class="icon"><i class="bi" [ngClass]="f.icon"></i></span>
-          <span *ngIf="f.soon" class="soon">Soon</span>
         </div>
         <h3>{{ f.title }}</h3>
         <p class="muted">{{ f.text }}</p>

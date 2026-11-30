@@ -113,11 +113,13 @@ public class PlaylistPromptService {
         }
         int count = Math.clamp(request.count(), MIN_COUNT, MAX_COUNT);
 
+        log.info("Playlist suggestions: {} songs for \"{}\" (use taste: {}, familiarity: {})", count,
+                oneLine(prompt), request.useTaste(), request.familiarity());
         long start = System.nanoTime();
         ListeningTaste taste = loadTaste(token);
         long tasteDone = System.nanoTime();
-        GeminiClient.Answer answer = geminiClient.generate(PlaylistPrompt.SYSTEM_INSTRUCTION,
-                PlaylistPrompt.build(prompt, request, count, request.useTaste() ? taste : null),
+        String geminiPrompt = PlaylistPrompt.build(prompt, request, count, request.useTaste() ? taste : null);
+        GeminiClient.Answer answer = geminiClient.generate(PlaylistPrompt.SYSTEM_INSTRUCTION, geminiPrompt,
                 PlaylistPrompt.RESPONSE_SCHEMA, geminiOptions);
         GeneratedPlaylist generated = parse(answer.json());
         long geminiDone = System.nanoTime();

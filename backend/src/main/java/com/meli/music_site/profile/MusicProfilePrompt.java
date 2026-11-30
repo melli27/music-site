@@ -16,13 +16,15 @@ import java.util.stream.Collectors;
 /** What Gemini is told to write the music profile: instruction, answer schema and the listening data. */
 final class MusicProfilePrompt {
 
-    static final int PARAGRAPH_COUNT = 2;
+    static final int PARAGRAPH_COUNT = 3;
     static final int TAG_COUNT = 4;
 
     static final String SYSTEM_INSTRUCTION = """
-            You write short, warm and slightly witty music personality profiles for a listening-stats app.
+            You write vivid, warm and slightly witty music personality profiles for a listening-stats app.
             Rules:
             - Write in English and address the listener as "you".
+            - Be specific: name artists and songs from the data and describe what they have in common
+              (sound, mood, era, energy) instead of staying general.
             - Base every statement on the data you are given. Never invent artists, songs, genres or facts.
             - The data contains no listening times: never mention times of day or when the person listens.
             - Do not quote numbers or percentages; turn them into impressions.
@@ -38,7 +40,7 @@ final class MusicProfilePrompt {
                             "Playful listener-type name, 2-6 words, starting with \"The\", e.g. \"The Genre-Hopping Daydreamer\". No time of day."),
                     "paragraphs", Map.of("type", "ARRAY",
                             "description",
-                            "Exactly 2 paragraphs of 2-3 sentences (max. 60 words each). The first describes the core sound and names 2-3 top artists; the second points out a notable contrast or pattern (genre mix, mainstream vs. niche, old vs. new releases).",
+                            "Exactly 3 paragraphs of 3-5 sentences (70-100 words each). The first describes the core sound and names 2-3 top artists; the second picks out favourite songs and what they reveal (mood, energy, tempo, acoustic vs. electronic); the third points out a notable contrast or pattern (genre mix, mainstream vs. niche, old vs. new releases) and ends with a playful one-line summary of the listener.",
                             "items", Map.of("type", "STRING"),
                             "minItems", PARAGRAPH_COUNT, "maxItems", PARAGRAPH_COUNT),
                     "tags", Map.of("type", "ARRAY",

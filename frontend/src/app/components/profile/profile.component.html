@@ -39,18 +39,46 @@
           <div class="activity-section">
             <div class="section-header">
               <h4>Recent Activity</h4>
-              <span class="badge bg-accent">Coming Soon</span>
             </div>
-            <p class="muted-text">We'll soon show your recently created Playlists here.</p>
-            <div class="placeholder-container">
-              <div class="placeholder-item" *ngFor="let i of [1,2,3]">
-                <div class="placeholder-image"></div>
-                <div class="placeholder-text">
-                  <div class="placeholder-line"></div>
-                  <div class="placeholder-line short"></div>
+            <ng-container *ngIf="createdPlaylists$ | async as state; else loading">
+              <ng-container *ngIf="state.playlists as playlists; else loadError">
+                <p class="muted-text" *ngIf="playlists.length; else noPlaylists">
+                  Playlists you recently created with moodify.
+                </p>
+                <div class="placeholder-container">
+                  <a class="playlist-item" *ngFor="let p of playlists; let i = index" [href]="p.external_urls.spotify"
+                     target="_blank" rel="noopener">
+                    <span class="playlist-image" [style.background]="colors[i % colors.length]">
+                      <img *ngIf="imageUrl(p.images, 60) as img" [src]="img" alt="">
+                    </span>
+                    <span class="playlist-text">
+                      <span class="playlist-name">{{ p.name }}</span>
+                      <span class="muted-text" *ngIf="p.tracks">{{ p.tracks.total }} tracks</span>
+                    </span>
+                    <i class="bi bi-box-arrow-up-right"></i>
+                  </a>
+                </div>
+              </ng-container>
+            </ng-container>
+            <ng-template #noPlaylists>
+              <p class="muted-text">
+                You haven't created a playlist yet. <a routerLink="/playlist">Describe one</a> and save it to Spotify.
+              </p>
+            </ng-template>
+            <ng-template #loadError>
+              <p class="muted-text">Couldn't load your playlists.</p>
+            </ng-template>
+            <ng-template #loading>
+              <div class="placeholder-container">
+                <div class="placeholder-item" *ngFor="let i of [1,2,3]">
+                  <div class="placeholder-image"></div>
+                  <div class="placeholder-text">
+                    <div class="placeholder-line"></div>
+                    <div class="placeholder-line short"></div>
+                  </div>
                 </div>
               </div>
-            </div>
+            </ng-template>
           </div>
           <div class="sync-section">
             <h4>Profile Details</h4>
