@@ -46,9 +46,9 @@
             <span class="ellipsis title">{{ t.name }}</span>
             <span class="ellipsis muted">{{ artistNames(t) }}</span>
           </span>
-          <button type="button" class="play" (click)="playTrack(t)"
-                  [attr.aria-label]="(activeId === t.id && isPlaying ? 'Pause ' : 'Play ') + t.name">
-            <i class="bi" [ngClass]="activeId === t.id && isPlaying ? 'bi-pause-fill' : 'bi-play-fill'"></i>
+          <button type="button" class="play" (click)="player.play(t)"
+                  [attr.aria-label]="(player.activeId() === t.id && player.isPlaying() ? 'Pause ' : 'Play ') + t.name">
+            <i class="bi" [ngClass]="player.activeId() === t.id && player.isPlaying() ? 'bi-pause-fill' : 'bi-play-fill'"></i>
           </button>
         </li>
       </ol>
@@ -89,5 +89,3 @@
     </ng-container>
   </section>
 </main>
-
-<app-mini-player (playingChange)="isPlaying = $event" (closed)="activeId = null"></app-mini-player>

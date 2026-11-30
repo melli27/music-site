@@ -117,12 +117,12 @@
           </div>
 
           <ul class="tracks" #trackList>
-            <li *ngFor="let t of tracks(); let i = index; trackBy: trackById" [class.active]="t.id === activeId">
-              <button type="button" class="cover" [style.background]="colors[i % colors.length]" (click)="play(t)"
-                [attr.aria-label]="(t.id === activeId && isPlaying ? 'Pause ' : 'Play ') + t.name">
+            <li *ngFor="let t of tracks(); let i = index; trackBy: trackById" [class.active]="t.id === player.activeId()">
+              <button type="button" class="cover" [style.background]="colors[i % colors.length]" (click)="player.play(t)"
+                [attr.aria-label]="(t.id === player.activeId() && player.isPlaying() ? 'Pause ' : 'Play ') + t.name">
                 <img *ngIf="t.imageUrl" [src]="t.imageUrl" alt="" loading="lazy">
-                <i class="bi" [class.bi-play-fill]="!(t.id === activeId && isPlaying)"
-                  [class.bi-pause-fill]="t.id === activeId && isPlaying"></i>
+                <i class="bi" [class.bi-play-fill]="!(t.id === player.activeId() && player.isPlaying())"
+                  [class.bi-pause-fill]="t.id === player.activeId() && player.isPlaying()"></i>
               </button>
               <span class="info">
                 <span class="ellipsis name">{{ t.name }}</span>
@@ -175,5 +175,3 @@
     </section>
   </div>
 </main>
-
-<app-mini-player (playingChange)="isPlaying = $event" (closed)="activeId = null"></app-mini-player>

@@ -1,10 +1,12 @@
-<div class="mini-player" [class.visible]="visible">
+<!-- keeps the end of the page reachable below the floating player -->
+<div class="mini-player-space" *ngIf="player.visible()"></div>
+<div class="mini-player" [class.visible]="player.visible()" [attr.inert]="player.visible() ? null : ''">
   <!-- The host div is replaced by the Spotify embed iframe -->
   <div class="mini-player-embed">
     <div #embedHost></div>
   </div>
-  <p *ngIf="error" class="mini-player-error">Couldn't load the Spotify player.</p>
-  <button type="button" class="mini-player-close" (click)="close()" aria-label="Close player">
+  <p *ngIf="player.error()" class="mini-player-error">Couldn't load the Spotify player.</p>
+  <button type="button" class="mini-player-close" (click)="player.close()" aria-label="Close player">
     <i class="bi bi-x-lg"></i>
   </button>
 </div>

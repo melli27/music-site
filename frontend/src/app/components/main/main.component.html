@@ -18,11 +18,11 @@
     <p *ngIf="!recentLoading && !recentError && recentTracks.length === 0" class="muted">Nothing played recently.</p>
     <div class="track-row" *ngIf="recentTracks.length">
       <button type="button" class="track-card" *ngFor="let item of recentTracks; let i = index"
-              [class.active]="activeIndex === i" (click)="playTrack(item, i)"
-              [attr.aria-label]="(activeIndex === i && isPlaying ? 'Pause ' : 'Play ') + item.track.name">
+              [class.active]="isActive(i)" (click)="playTrack(item, i)"
+              [attr.aria-label]="(isActive(i) && player.isPlaying() ? 'Pause ' : 'Play ') + item.track.name">
         <span class="art" [style.background]="colors[i % colors.length]">
           <img *ngIf="imageUrl(item.track.album?.images, 160) as img" [src]="img" alt="">
-          <span class="play"><i class="bi" [ngClass]="activeIndex === i && isPlaying ? 'bi-pause-fill' : 'bi-play-fill'"></i></span>
+          <span class="play"><i class="bi" [ngClass]="isActive(i) && player.isPlaying() ? 'bi-pause-fill' : 'bi-play-fill'"></i></span>
         </span>
         <span class="ellipsis title">{{ item.track.name }}</span>
         <span class="ellipsis artist">{{ artistNames(item) }}</span>
@@ -92,5 +92,3 @@
     </div>
   </section>
 </main>
-
-<app-mini-player (playingChange)="isPlaying = $event" (closed)="onPlayerClosed()"></app-mini-player>

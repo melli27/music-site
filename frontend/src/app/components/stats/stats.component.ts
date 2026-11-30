@@ -1,9 +1,9 @@
-import {Component, computed, signal, ViewChild} from '@angular/core';
+import {Component, computed, inject, signal} from '@angular/core';
 import {takeUntilDestroyed, toObservable} from '@angular/core/rxjs-interop';
 import {catchError, of, switchMap, tap} from 'rxjs';
 import {NgClass, NgFor, NgIf} from '@angular/common';
 import {SpotifyService} from '../../services/spotify/spotify.service';
-import {MiniPlayerComponent} from '../mini-player/mini-player.component';
+import {PlayerService} from '../../services/player/player.service';
 import {Artist} from '../../dtos/Artist';
 import {Track} from '../../dtos/Track';
 import {TimeRange} from '../../dtos/TimeRange';
@@ -16,13 +16,13 @@ import {Mood, moodFromFeatures} from '../../utils/mood';
 @Component({
   selector: 'app-stats',
   standalone: true,
-  imports: [NgIf, NgFor, NgClass, MiniPlayerComponent],
+  imports: [NgIf, NgFor, NgClass],
   templateUrl: './stats.component.html',
   styleUrl: './stats.component.scss'
 })
 export class StatsComponent {
 
-  @ViewChild(MiniPlayerComponent, {static: true}) player!: MiniPlayerComponent;
+  readonly player = inject(PlayerService);
 
   private static readonly ARTIST_COUNT = 5;
   private static readonly TRACK_COUNT = 5;
@@ -64,9 +64,6 @@ export class StatsComponent {
     const max = shown[0]?.percent || 1;
     return shown.map(g => ({...g, width: g.percent / max * 100}));
   });
-
-  activeId: string | null = null;
-  isPlaying = false;
 
   constructor(private spotifyService: SpotifyService, private freqblogService: FreqblogService) {
     // switchMap drops responses of a previous range, so fast switching can't mix up the data
@@ -121,15 +118,6 @@ export class StatsComponent {
 
   retry() {
     this.attempt.update(n => n + 1);
-  }
-
-  playTrack(track: Track) {
-    if (track.id === this.activeId) {
-      this.player.toggle();
-      return;
-    }
-    this.activeId = track.id;
-    this.player.play(track.uri || `spotify:track:${track.id}`);
   }
 
   artistNames(track: Track): string {

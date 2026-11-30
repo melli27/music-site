@@ -1,8 +1,8 @@
-import {Component, OnInit, ViewChild} from '@angular/core';
+import {Component, inject, OnInit} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {Router, RouterLink} from '@angular/router';
 import {catchError, forkJoin, map, Observable, of, ReplaySubject, shareReplay, switchMap, tap} from 'rxjs';
-import {MiniPlayerComponent} from '../mini-player/mini-player.component';
+import {PlayerService} from '../../services/player/player.service';
 import {SpotifyService} from '../../services/spotify/spotify.service';
 import {FreqblogService} from '../../services/freqblog/freqblog.service';
 import {PlayHistoryItem} from '../../dtos/BaseDtos';
@@ -22,13 +22,13 @@ interface QuickStat {
 @Component({
   selector: 'app-main',
   standalone: true,
-  imports: [CommonModule, RouterLink, MiniPlayerComponent],
+  imports: [CommonModule, RouterLink],
   templateUrl: './main.component.html',
   styleUrl: './main.component.scss'
 })
 export class MainComponent implements OnInit {
 
-  @ViewChild(MiniPlayerComponent, {static: true}) player!: MiniPlayerComponent;
+  readonly player = inject(PlayerService);
 
   static readonly RECENT_COUNT = 10;
   static readonly BASELINE_COUNT = 50; // Spotify maximum
@@ -47,9 +47,8 @@ export class MainComponent implements OnInit {
   userName = '';
   avatarUrl: string | null = null;
 
-  // Index of the clicked card (not the URI), so duplicates of the same song aren't all highlighted
-  activeIndex: number | null = null;
-  isPlaying = false;
+  /** Clicked card: a song can be in the list several times, only one of its cards is highlighted. */
+  private clickedIndex: number | null = null;
   recentTracks: PlayHistoryItem[] = [];
   recentLoading = true;
   recentError = false;
@@ -77,21 +76,22 @@ export class MainComponent implements OnInit {
   }
 
   playTrack(item: PlayHistoryItem, index: number) {
-    const track = item.track;
-    const uri = track?.uri || (track?.id ? `spotify:track:${track.id}` : null);
-    if (!uri) return;
-
-    // Same card clicked again -> pause / resume
-    if (index === this.activeIndex) {
-      this.player.toggle();
+    if (this.isActive(index)) {
+      this.player.play(item.track); // same card clicked again -> pause / resume
       return;
     }
-    this.activeIndex = index;
-    this.player.play(uri);
+    this.clickedIndex = index;
+    this.player.start(item.track);
   }
 
-  onPlayerClosed() {
-    this.activeIndex = null;
+  /** The card of the loaded track: the clicked one, or the first one if it was started on another page. */
+  isActive(index: number): boolean {
+    const id = this.player.activeId();
+    if (id === null) return false;
+    const matches = (i: number) => this.recentTracks[i]?.track?.id === id;
+    return this.clickedIndex !== null && matches(this.clickedIndex)
+      ? index === this.clickedIndex
+      : index === this.recentTracks.findIndex((_, i) => matches(i));
   }
 
   artistNames(item: PlayHistoryItem): string {

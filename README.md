@@ -14,7 +14,7 @@ moodify is a web app that connects to your Spotify account and helps you underst
 - **Discover your current mood:** how energetic, positive, danceable and acoustic your recent songs are, compared with your last 6 months.
 - **Read your music profile:** an AI gives you a listener type, such as "The Lamplit Wanderer", and describes your taste in a short text. You can share it as an image.
 - **Create playlists by describing them:** type "Techno for Saturday night, 130 BPM" and get a list of songs. Choose how familiar they should be, remove songs or ask for changes such as "a bit darker", then save the playlist to Spotify.
-- **Listen right away:** play songs in a small Spotify player inside the app.
+- **Listen while you browse:** play songs in a small Spotify player that stays open and keeps playing while you switch between pages.
 
 ## Why I built this
 
@@ -45,6 +45,12 @@ The screenshots and the demo show the real interface with made-up artists, songs
 **Playlist per prompt: a playlist draft from a description**
 
 ![Playlist page with the prompt on the left and the suggested songs on the right](docs/images/playlist.png)
+
+**Shared player: music keeps playing while you browse**
+
+A song started on one page continues on all the others. This image combines the sample page with a screenshot of the real Spotify player and a real song.
+
+![Statistics page with the Spotify player playing a song at the bottom](docs/images/player.png)
 
 ## Tech stack
 
@@ -243,7 +249,7 @@ sh ./mvnw test -Dtest=GeminiClientTest                  # macOS / Linux / Git Ba
 .\mvnw.cmd test "-Dtest=GeminiClientTest"
 ```
 
-### Frontend (51 tests)
+### Frontend (56 tests)
 
 Requires Google Chrome, and `npm ci` must have been run once.
 
@@ -276,6 +282,6 @@ In PowerShell, use `npx ng test --watch=false --browsers=ChromeHeadless` for the
 
 - [ ] Limit how often a user can call the AI features
 - [ ] Add license and privacy and legal notice pages
-- [ ] Add tests for the music profile page, the share image and the mini player
-- [ ] Reduce the initial bundle size (about 630 kB, warning limit 500 kB)
+- [ ] Add tests for the music profile page and the share image
+- [ ] Reduce the initial bundle size (about 635 kB, warning limit 500 kB)
 - [ ] Add a production configuration: configurable URLs, database migrations and persistent sessions

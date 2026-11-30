@@ -1,6 +1,8 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {HttpTestingController} from '@angular/common/http/testing';
 import {MainComponent} from './main.component';
+import {PlayerService} from '../../services/player/player.service';
 import {API_URL} from '../../config';
 import {BASELINE_CACHE_KEY} from '../../utils/mood';
 import {bulkResponse, features, TEST_PROVIDERS, track} from '../../testing/test-providers';
@@ -94,6 +96,26 @@ describe('MainComponent', () => {
     expect(req.request.body.length).toBe(2);
     req.flush(bulkResponse([features({}), features({})], [{name: 'Dream Pop', percent: 100}]));
     expect(component.quick[2].value).toBe('Dream Pop');
+  });
+
+  it('highlights one card per song, also when it was started on another page', () => {
+    const player = TestBed.inject(PlayerService);
+    const active = signal<string | null>('1');
+    Object.defineProperty(player, 'activeId', {value: active});
+    const start = spyOn(player, 'start');
+    const toggle = spyOn(player, 'play');
+    backend.expectOne(r => r.url.endsWith('/stats/recent-tracks')).flush(recent(['2', '1', '1']));
+    const highlighted = () => [0, 1, 2].filter(i => component.isActive(i));
+    expect(highlighted()).toEqual([1]);
+
+    component.playTrack(component.recentTracks[2], 2);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(highlighted()).toEqual([2]);
+
+    component.playTrack(component.recentTracks[2], 2);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    active.set(null);
+    expect(highlighted()).toEqual([]);
   });
 
   it('formats how long ago a track was played', () => {

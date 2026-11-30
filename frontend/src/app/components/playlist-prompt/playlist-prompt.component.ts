@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { interval, Observable, Subscription } from 'rxjs';
-import { MiniPlayerComponent } from '../mini-player/mini-player.component';
+import { PlayerService } from '../../services/player/player.service';
 import { PlaylistPromptService } from '../../services/playlist-prompt/playlist-prompt.service';
 import { Familiarity, SavedPlaylist, SuggestedTrack, Suggestions, TrackHint } from '../../dtos/PlaylistPrompt';
 import { COVER_COLORS } from '../../utils/spotify';
@@ -60,13 +60,13 @@ function stepText(steps: { at: number; text: string }[], elapsed: number): strin
 @Component({
   selector: 'app-playlist-prompt',
   standalone: true,
-  imports: [NgIf, NgFor, FormsModule, MiniPlayerComponent],
+  imports: [NgIf, NgFor, FormsModule],
   templateUrl: './playlist-prompt.component.html',
   styleUrl: './playlist-prompt.component.scss'
 })
 export class PlaylistPromptComponent {
 
-  @ViewChild(MiniPlayerComponent, { static: true }) player!: MiniPlayerComponent;
+  readonly player = inject(PlayerService);
   @ViewChild('trackList') trackList?: ElementRef<HTMLElement>;
 
   private readonly destroyRef = inject(DestroyRef);
@@ -117,10 +117,6 @@ export class PlaylistPromptComponent {
   moreText = computed(() => stepText(MORE_STEPS, this.elapsed()));
   /** Never quite reaches 100 %: we don't know how long the AI takes. */
   progress = computed(() => 95 * (1 - Math.exp(-this.elapsed() / 9000)));
-
-  // Player
-  activeId: string | null = null;
-  isPlaying = false;
 
   hasPlaylist = computed(() => this.usedPrompt() !== '');
   covers = computed(() => {
@@ -195,19 +191,9 @@ export class PlaylistPromptComponent {
     this.tracks.update(tracks => tracks.filter(t => t.id !== track.id));
     this.removed.update(removed => [...removed, hint(track)]);
     this.saved.set(null);
-    if (track.id === this.activeId) {
+    if (track.id === this.player.activeId()) {
       this.player.close();
     }
-  }
-
-  /** Click on the cover: play, or pause / resume the playing track. */
-  play(track: SuggestedTrack) {
-    if (track.id === this.activeId) {
-      this.player.toggle();
-      return;
-    }
-    this.activeId = track.id;
-    this.player.play(track.uri);
   }
 
   save() {
