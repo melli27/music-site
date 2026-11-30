@@ -26,14 +26,15 @@ describe('StatsComponent', () => {
     artistsReq(TimeRange.SHORT_TERM).flush({items: [{name: 'A', genres: ['pop'], images: []}]});
     tracksReq(TimeRange.SHORT_TERM).flush({items: [track('1'), track('2')]});
     backend.expectOne(r => r.url.endsWith('/freqblog/bulk')).flush(bulkResponse([
-      features({energy: 0.8, genre: 'Pop'}),
-      features({energy: 0.4, genre: 'Rock'})
-    ]));
+      features({energy: 0.8}),
+      features({energy: 0.4})
+    ], [{name: 'Pop', percent: 60}, {name: 'Rock', percent: 30}]));
     fixture.detectChanges();
 
     expect(component.artists().length).toBe(1);
     expect(component.mood()?.bars[0].value).toBe(60);
     expect(component.genres().map(g => g.name)).toEqual(['Pop', 'Rock']);
+    expect(component.genres().map(g => g.width)).toEqual([100, 50]);
     expect(component.moodLoading()).toBeFalse();
     backend.verify();
   });

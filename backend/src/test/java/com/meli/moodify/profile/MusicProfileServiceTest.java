@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meli.moodify.gemini.GeminiClient;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.meli.moodify.freqblog.FreqblogService;
+import com.meli.moodify.freqblog.dto.BulkLookupResponse;
 import com.meli.moodify.spotify.SpotifyService;
 import com.meli.moodify.spotify.dto.Album;
 import com.meli.moodify.spotify.dto.Artist;
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -90,8 +92,7 @@ class MusicProfileServiceTest {
                 assertThat(profile.topArtists()).extracting(MusicProfile.ArtistRef::name)
                                 .containsExactly("Khruangbin", "Nala Sinephro", "Little Simz", "Rosalía");
                 assertThat(profile.artistCount()).isEqualTo(5);
-                assertThat(profile.topGenres()).containsExactly("Neo-Soul", "Psychedelic Soul", "Spiritual Jazz",
-                                "UK Hip Hop");
+                assertThat(profile.topGenres()).isEmpty(); // FreqBlog is down: artist genres are no substitute
                 assertThat(profile.signatureTrack().name()).isEqualTo("María También");
                 assertThat(profile.signatureTrack().imageUrl()).isEqualTo("https://img/300");
                 assertThat(profile.createdAt()).isEqualTo(NOW);
@@ -101,7 +102,7 @@ class MusicProfileServiceTest {
                 assertThat(prompt.getValue())
                                 .contains("1. Khruangbin (psychedelic soul, neo-soul)")
                                 .contains("1. María También - Khruangbin (2018)")
-                                .contains("Most common genres: Neo-Soul");
+                                .doesNotContain("Most common genres");
         }
 
         @Test
@@ -139,10 +140,13 @@ class MusicProfileServiceTest {
         }
 
         @Test
-        void genreNamesAreFormattedForDisplay() {
-                assertThat(TopGenres.displayName("uk hip hop")).isEqualTo("UK Hip Hop");
-                assertThat(TopGenres.displayName("neo-soul")).isEqualTo("Neo-Soul");
-                assertThat(TopGenres.displayName("R&B")).isEqualTo("R&B");
+        void genresComeFromTheTracksNotFromTheArtists() throws Exception {
+                BulkLookupResponse lookup = new ObjectMapper().readValue("""
+                                {"results": [{"found": true, "result": {"genre": "dream pop"}}]}""",
+                                BulkLookupResponse.class);
+                doReturn(lookup).when(freqblog).bulkLookup(any());
+
+                assertThat(service.getProfile("token", "user1", false).topGenres()).containsExactly("Dream Pop");
         }
 
         private static Artist artist(String name, int popularity, String... genres) {

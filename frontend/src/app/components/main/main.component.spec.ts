@@ -36,7 +36,7 @@ describe('MainComponent', () => {
   function flushProfileAndMonthStats() {
     backend.expectOne(`${API_URL}/user-profile`).flush({display_name: 'Meli', images: []});
     backend.expectOne(r => r.url.endsWith('/stats/top-artists')).flush({items: []});
-    backend.expectOne(r => r.url.endsWith('/stats/top-tracks') && r.params.get('limit') === '1').flush({items: []});
+    backend.expectOne(r => r.url.endsWith('/stats/top-tracks') && r.params.get('limit') === '20').flush({items: []});
   }
 
   it('shows the recent mood first and adds the comparison when the 6-month average arrives', () => {
@@ -76,6 +76,24 @@ describe('MainComponent', () => {
     backend.expectOne(`${API_URL}/freqblog/bulk`).flush(bulkResponse([null]));
     expect(component.mood).toBeNull();
     expect(component.moodLoading).toBeFalse();
+  });
+
+  it('takes the top genre from the top 20 tracks, after the mood lookups', () => {
+    spyOn(console, 'error');
+    backend.expectOne(r => r.url.endsWith('/stats/top-artists'))
+      .flush({items: [{name: 'A', genres: ['artist genre'], images: []}]});
+    backend.expectOne(r => r.url.endsWith('/stats/top-tracks') && r.params.get('limit') === '20')
+      .flush({items: [track('5'), track('6')]});
+    expect(component.quick[1].value).toBe('Song 5'); // shown without waiting for the genre
+    backend.expectNone(`${API_URL}/freqblog/bulk`);
+
+    // also goes on when the mood fails
+    backend.expectOne(r => r.url.endsWith('/stats/recent-tracks')).flush(null, {status: 502, statusText: 'Bad Gateway'});
+    backend.expectOne(r => r.url.endsWith('/stats/top-tracks') && r.params.get('limit') === '50').flush({items: []});
+    const req = backend.expectOne(`${API_URL}/freqblog/bulk`);
+    expect(req.request.body.length).toBe(2);
+    req.flush(bulkResponse([features({}), features({})], [{name: 'Dream Pop', percent: 100}]));
+    expect(component.quick[2].value).toBe('Dream Pop');
   });
 
   it('formats how long ago a track was played', () => {

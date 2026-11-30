@@ -1,7 +1,7 @@
 import {Component, OnInit, ViewChild} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {Router, RouterLink} from '@angular/router';
-import {catchError, map, Observable, of, shareReplay, switchMap, tap} from 'rxjs';
+import {catchError, forkJoin, map, Observable, of, ReplaySubject, shareReplay, switchMap, tap} from 'rxjs';
 import {MiniPlayerComponent} from '../mini-player/mini-player.component';
 import {SpotifyService} from '../../services/spotify/spotify.service';
 import {FreqblogService} from '../../services/freqblog/freqblog.service';
@@ -9,7 +9,7 @@ import {PlayHistoryItem} from '../../dtos/BaseDtos';
 import {Track} from '../../dtos/Track';
 import {TimeRange} from '../../dtos/TimeRange';
 import {ComparedMood, compareMood, Mood, moodFromFeatures, readCachedBaseline, writeCachedBaseline} from '../../utils/mood';
-import {COVER_COLORS, imageUrl} from '../../utils/spotify';
+import {ANALYSED_TRACKS, COVER_COLORS, imageUrl} from '../../utils/spotify';
 
 interface QuickStat {
   label: string;
@@ -40,6 +40,9 @@ export class MainComponent implements OnInit {
   mood: ComparedMood | null = null;
   moodLoading = true;
   moodError = false;
+
+  /** emits once both mood lookups are done, successful or not */
+  private readonly moodSettled$ = new ReplaySubject<void>(1);
 
   userName = '';
   avatarUrl: string | null = null;
@@ -145,24 +148,26 @@ export class MainComponent implements OnInit {
     let baselineMood: Mood | null = null;
     const update = () => this.mood = recentMood ? compareMood(recentMood, baselineMood) : null;
 
-    recent$.pipe(
-      switchMap(tracks => tracks.length ? this.moodOf(tracks) : of(null))
-    ).subscribe({
-      next: (mood) => {
+    const recentDone$ = recent$.pipe(
+      switchMap(tracks => tracks.length ? this.moodOf(tracks) : of(null)),
+      catchError(error => {
+        console.error(error);
+        this.moodError = true;
+        return of(null);
+      }),
+      tap(mood => {
         recentMood = mood;
         update();
         this.moodLoading = false;
-      },
-      error: (error) => {
-        console.error(error);
-        this.moodError = true;
-        this.moodLoading = false;
-      }
-    });
-
-    this.getBaselineMood().subscribe(mood => {
+      })
+    );
+    const baselineDone$ = this.getBaselineMood().pipe(tap(mood => {
       baselineMood = mood;
       update();
+    }));
+    forkJoin([recentDone$, baselineDone$]).subscribe(() => {
+      this.moodSettled$.next();
+      this.moodSettled$.complete();
     });
   }
 
@@ -192,29 +197,34 @@ export class MainComponent implements OnInit {
 
   /** Top artist, track and genre of the last 4 weeks. */
   private getMonthStats() {
-    this.spotifyService.getTopArtists(5, 0, TimeRange.SHORT_TERM).subscribe({
+    this.spotifyService.getTopArtists(1, 0, TimeRange.SHORT_TERM).subscribe({
       next: (data) => {
         const artists = data.items ?? [];
         if (artists[0]) {
           this.quick[0] = {...this.quick[0], value: artists[0].name, image: imageUrl(artists[0].images, 56)};
         }
-        const counts = new Map<string, number>();
-        artists.flatMap(a => a.genres ?? []).forEach(g => counts.set(g, (counts.get(g) ?? 0) + 1));
-        const topGenre = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-        if (topGenre) {
-          this.quick[2] = {...this.quick[2], value: topGenre};
+      },
+      error: (error) => console.error(error)
+    });
+    this.spotifyService.getTopTracks(ANALYSED_TRACKS, 0, TimeRange.SHORT_TERM).pipe(
+      tap(data => this.showTopTrack(data.items?.[0])),
+      // after the mood lookups: in parallel, tracks that are in both would cost FreqBlog quota twice
+      switchMap(data => this.moodSettled$.pipe(map(() => data.items ?? []))),
+      switchMap(tracks => tracks.length ? this.freqblogService.bulkLookupSpotifyTracks(tracks) : of(null))
+    ).subscribe({
+      next: (response) => {
+        const genre = response?.top_genres[0];
+        if (genre) {
+          this.quick[2] = {...this.quick[2], value: genre.name};
         }
       },
       error: (error) => console.error(error)
     });
-    this.spotifyService.getTopTracks(1, 0, TimeRange.SHORT_TERM).subscribe({
-      next: (data) => {
-        const track = data.items?.[0];
-        if (track) {
-          this.quick[1] = {...this.quick[1], value: track.name, image: imageUrl(track.album?.images, 56)};
-        }
-      },
-      error: (error) => console.error(error)
-    });
+  }
+
+  private showTopTrack(track: Track | undefined) {
+    if (track) {
+      this.quick[1] = {...this.quick[1], value: track.name, image: imageUrl(track.album?.images, 56)};
+    }
   }
 }

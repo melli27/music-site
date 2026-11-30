@@ -9,5 +9,8 @@ export function imageUrl(images: Image[] | null | undefined, minSize = 0): strin
   return (sorted.find(i => (i.width ?? 0) >= minSize) ?? sorted[sorted.length - 1]).url;
 }
 
+/** Top tracks analysed for genres; home, statistics and the backend's music profile use the same number. */
+export const ANALYSED_TRACKS = 20;
+
 /** Placeholder colours for items without a cover. */
 export const COVER_COLORS = ['#E8B04B', '#4FD1C5', '#8C9AFF', '#FF9F43', '#F27B9B', '#C5F25A', '#B9A3F5', '#F5D547'];

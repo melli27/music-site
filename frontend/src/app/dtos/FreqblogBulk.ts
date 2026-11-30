@@ -20,8 +20,16 @@ export interface BulkTrackResult {
   retry_after_days: number | null;
 }
 
+/** One genre of the looked-up tracks. */
+export interface GenreShare {
+  name: string;
+  percent: number;
+}
+
 export interface BulkLookupResponse {
   results: BulkTrackResult[]; // same order as the request items
+  /** genres of the found tracks, most common first (calculated by the backend) */
+  top_genres: GenreShare[];
   found: number;
   not_found: number;
   requests_used: number;

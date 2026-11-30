@@ -4,8 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meli.moodify.freqblog.FreqblogService;
 import com.meli.moodify.freqblog.dto.BulkLookupItem;
+import com.meli.moodify.freqblog.dto.BulkLookupResponse;
 import com.meli.moodify.freqblog.dto.BulkTrackResult;
 import com.meli.moodify.freqblog.dto.FreqblogTrack;
+import com.meli.moodify.freqblog.dto.GenreShare;
 import com.meli.moodify.gemini.GeminiClient;
 import com.meli.moodify.gemini.GeminiException;
 import com.meli.moodify.profile.MusicProfilePrompt.GeneratedText;
@@ -39,6 +41,8 @@ public class MusicProfileService {
     static final int TRACK_LIMIT = 20;
     static final int GENRE_COUNT = 4;
     static final int SHOWN_ARTISTS = 4;
+
+    private static final BulkLookupResponse NO_FEATURES = new BulkLookupResponse(List.of(), 0, 0, 0, 0, null);
 
     private static final Logger log = LoggerFactory.getLogger(MusicProfileService.class);
 
@@ -99,8 +103,13 @@ public class MusicProfileService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Not enough listening data yet to write a profile");
         }
-        List<FreqblogTrack> features = audioFeatures(tracks);
-        List<String> genres = TopGenres.of(artists, features, GENRE_COUNT);
+        BulkLookupResponse lookup = audioFeatures(tracks);
+        List<FreqblogTrack> features = lookup.results().stream()
+                .filter(BulkTrackResult::found)
+                .map(BulkTrackResult::result)
+                .filter(Objects::nonNull)
+                .toList();
+        List<String> genres = lookup.topGenres().stream().limit(GENRE_COUNT).map(GenreShare::name).toList();
         String prompt = MusicProfilePrompt.build(artists, tracks, features, genres);
         GeminiClient.Answer answer = geminiClient.generate(MusicProfilePrompt.SYSTEM_INSTRUCTION, prompt,
                 MusicProfilePrompt.RESPONSE_SCHEMA, geminiOptions);
@@ -116,22 +125,18 @@ public class MusicProfileService {
     }
 
     /** Audio features of the top tracks; the profile still works without them (FreqBlog down, quota used up...). */
-    private List<FreqblogTrack> audioFeatures(List<Track> tracks) {
+    private BulkLookupResponse audioFeatures(List<Track> tracks) {
         if (tracks.isEmpty()) {
-            return List.of();
+            return NO_FEATURES;
         }
         try {
             List<BulkLookupItem> items = tracks.stream().map(t -> new BulkLookupItem(t.name(),
                     t.firstArtistName().isEmpty() ? null : t.firstArtistName(),
                     t.externalIds() == null ? null : t.externalIds().isrc())).toList();
-            return freqblogService.bulkLookup(items).results().stream()
-                    .filter(BulkTrackResult::found)
-                    .map(BulkTrackResult::result)
-                    .filter(Objects::nonNull)
-                    .toList();
+            return freqblogService.bulkLookup(items);
         } catch (RuntimeException e) {
             log.warn("FreqBlog lookup failed, building the profile without audio features", e);
-            return List.of();
+            return NO_FEATURES;
         }
     }
 

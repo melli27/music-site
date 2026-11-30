@@ -7,8 +7,9 @@ import {MiniPlayerComponent} from '../mini-player/mini-player.component';
 import {Artist} from '../../dtos/Artist';
 import {Track} from '../../dtos/Track';
 import {TimeRange} from '../../dtos/TimeRange';
-import {COVER_COLORS, imageUrl} from '../../utils/spotify';
+import {ANALYSED_TRACKS, COVER_COLORS, imageUrl} from '../../utils/spotify';
 import {FreqblogService} from '../../services/freqblog/freqblog.service';
+import {GenreShare} from '../../dtos/FreqblogBulk';
 import {FreqblogTrack} from '../../dtos/FreqblogTrack';
 import {Mood, moodFromFeatures} from '../../utils/mood';
 
@@ -26,7 +27,7 @@ export class StatsComponent {
   private static readonly ARTIST_COUNT = 5;
   private static readonly TRACK_COUNT = 5;
   // tracks used for the mood and genre analysis; each new track costs 1 FreqBlog request (cached afterwards)
-  private static readonly MOOD_TRACK_COUNT = 20;
+  private static readonly MOOD_TRACK_COUNT = ANALYSED_TRACKS;
   private static readonly GENRE_COUNT = 6;
 
   readonly colors = COVER_COLORS;
@@ -42,6 +43,7 @@ export class StatsComponent {
   artists = signal<Artist[]>([]);
   tracks = signal<Track[]>([]);
   features = signal<FreqblogTrack[]>([]);
+  topGenres = signal<GenreShare[]>([]);
   moodLoading = signal(false);
   artistsError = signal(false);
   tracksError = signal(false);
@@ -56,23 +58,11 @@ export class StatsComponent {
   topTracks = computed(() => this.tracks().slice(0, StatsComponent.TRACK_COUNT));
   mood = computed<Mood | null>(() => moodFromFeatures(this.features()));
 
-  /** Genre share among the top tracks (FreqBlog genre per track), width relative to the biggest genre. */
+  /** Most common genres (calculated by the backend), bar width relative to the biggest one. */
   genres = computed(() => {
-    const counts = new Map<string, number>();
-    for (const track of this.features()) {
-      const genre = track.genre?.trim();
-      if (!genre) continue;
-      counts.set(genre, (counts.get(genre) ?? 0) + 1);
-    }
-    const total = [...counts.values()].reduce((a, b) => a + b, 0);
-    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, StatsComponent.GENRE_COUNT);
-    const max = sorted[0]?.[1] ?? 1;
-    return sorted.map(([name, count]) => ({
-      name,
-      percent: Math.round(count / total * 100),
-      width: count / max * 100
-    }));
+    const shown = this.topGenres().slice(0, StatsComponent.GENRE_COUNT);
+    const max = shown[0]?.percent || 1;
+    return shown.map(g => ({...g, width: g.percent / max * 100}));
   });
 
   activeId: string | null = null;
@@ -97,6 +87,7 @@ export class StatsComponent {
     range$.pipe(
       tap(() => {
         this.features.set([]);
+        this.topGenres.set([]);
         this.tracksError.set(false);
         this.featuresError.set(false);
         this.moodLoading.set(true);
@@ -119,6 +110,7 @@ export class StatsComponent {
       takeUntilDestroyed()
     ).subscribe(response => {
       this.features.set(response?.results.filter(r => r.found && r.result).map(r => r.result!) ?? []);
+      this.topGenres.set(response?.top_genres ?? []);
       this.moodLoading.set(false);
     });
   }

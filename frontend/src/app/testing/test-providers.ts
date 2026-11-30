@@ -4,7 +4,7 @@ import {provideRouter} from '@angular/router';
 import {apiInterceptor} from '../services/api.interceptor';
 import {FreqblogTrack} from '../dtos/FreqblogTrack';
 import {Track} from '../dtos/Track';
-import {BulkLookupResponse} from '../dtos/FreqblogBulk';
+import {BulkLookupResponse, GenreShare} from '../dtos/FreqblogBulk';
 
 /** HttpClient with the real interceptor, backed by HttpTestingController, plus an empty router. */
 export const TEST_PROVIDERS = [
@@ -27,12 +27,13 @@ export function features(values: Partial<FreqblogTrack>): FreqblogTrack {
   return {energy: 0.5, valence: 0.5, danceability: 0.5, acousticness: 0.5, ...values} as FreqblogTrack;
 }
 
-export function bulkResponse(results: (FreqblogTrack | null)[]): BulkLookupResponse {
+export function bulkResponse(results: (FreqblogTrack | null)[], topGenres: GenreShare[] = []): BulkLookupResponse {
   return {
     results: results.map(r => ({
       track: null, artist: null, isrc: null, found: !!r, result: r,
       backfill_status: null, terminal: null, reason: null, retry_after_days: null
     })),
+    top_genres: topGenres,
     found: results.filter(r => r).length,
     not_found: results.filter(r => !r).length,
     requests_used: 0, skipped: 0, hint: null

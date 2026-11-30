@@ -226,7 +226,7 @@ java -jar target/moodify-0.0.1-SNAPSHOT.jar
 
 The tests need no API keys, `.env` file or running database. The backend tests use an in-memory database, and external APIs are mocked.
 
-### Backend (61 tests)
+### Backend (65 tests)
 
 ```bash
 cd backend
@@ -243,7 +243,7 @@ sh ./mvnw test -Dtest=GeminiClientTest                  # macOS / Linux / Git Ba
 .\mvnw.cmd test "-Dtest=GeminiClientTest"
 ```
 
-### Frontend (50 tests)
+### Frontend (51 tests)
 
 Requires Google Chrome, and `npm ci` must have been run once.
 
@@ -259,7 +259,6 @@ In PowerShell, use `npx ng test --watch=false --browsers=ChromeHeadless` for the
 
 **Pages**
 
-- "Top genre" on the home page stays empty if Spotify returns no genres for the top artists.
 - The *Privacy* and *Legal notice* links in the footer lead nowhere yet.
 
 **Playlists**
