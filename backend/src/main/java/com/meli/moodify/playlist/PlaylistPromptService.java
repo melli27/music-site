@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -188,7 +189,7 @@ public class PlaylistPromptService {
 
     // ---- saving ----
 
-    /** Creates a private playlist in the user's Spotify account. */
+    /** Creates a private playlist in the user's Spotify account, or updates {@code request.playlistId()}. */
     public SavedPlaylist save(String token, SavePlaylistRequest request) {
         List<String> uris = request.uris() == null ? List.of()
                 : request.uris().stream()
@@ -206,15 +207,54 @@ public class PlaylistPromptService {
                 ? truncate("Made with moodify from: “" + oneLine(request.prompt()) + "”", 300)
                 : "Made with moodify";
 
+        if (notBlank(request.playlistId())) {
+            String id = request.playlistId().trim();
+            if (!id.matches("[A-Za-z0-9]+")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid playlist id");
+            }
+            try {
+                spotifyService.updatePlaylistDetails(token, id, name, description);
+                spotifyService.replacePlaylistItems(token, id, uris);
+                return new SavedPlaylist(id, playlistUrl(id));
+            } catch (HttpClientErrorException.NotFound e) {
+                log.info("Playlist {} no longer exists, creating a new one", id);
+            }
+        }
+        return create(token, name, description, uris);
+    }
+
+    private SavedPlaylist create(String token, String name, String description, List<String> uris) {
         Playlist playlist = spotifyService.createPlaylist(token, name, description, false);
         if (playlist == null || playlist.id() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Spotify did not create the playlist");
         }
-        spotifyService.addPlaylistItems(token, playlist.id(), uris);
+        try {
+            spotifyService.addPlaylistItems(token, playlist.id(), uris);
+        } catch (HttpClientErrorException.Unauthorized e) {
+            throw e; // session expired: nothing can be cleaned up with this token
+        } catch (RuntimeException e) {
+            discard(token, playlist.id(), e);
+            throw e;
+        }
         String url = playlist.externalUrls() != null && playlist.externalUrls().spotify() != null
                 ? playlist.externalUrls().spotify()
-                : "https://open.spotify.com/playlist/" + playlist.id();
+                : playlistUrl(playlist.id());
         return new SavedPlaylist(playlist.id(), url);
+    }
+
+    /** Removes a playlist whose tracks couldn't be added, so no empty playlist stays behind. */
+    private void discard(String token, String playlistId, RuntimeException cause) {
+        log.warn("Adding tracks to playlist {} failed, removing it", playlistId, cause);
+        try {
+            spotifyService.removePlaylist(token, playlistId);
+        } catch (RuntimeException e) {
+            log.warn("Playlist {} could not be removed, the next save will reuse it", playlistId, e);
+            throw new PlaylistIncompleteException(playlistId, cause);
+        }
+    }
+
+    private static String playlistUrl(String id) {
+        return "https://open.spotify.com/playlist/" + id;
     }
 
     // ---- Spotify ----

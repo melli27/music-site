@@ -1,7 +1,9 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, DestroyRef, inject, OnInit} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {NgIf} from '@angular/common';
 import {RouterLink, RouterLinkActive} from '@angular/router';
 import {AuthService} from '../../services/auth/auth.service';
+import {SessionService} from '../../services/session/session.service';
 import {SpotifyService} from '../../services/spotify/spotify.service';
 import {LOGIN_URL} from '../../config';
 import {imageUrl} from '../../utils/spotify';
@@ -22,17 +24,23 @@ export class NavbarComponent implements OnInit {
   username = '';
   avatarUrl: string | null = null;
 
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor(private authService: AuthService,
+              private session: SessionService,
               private spotifyService: SpotifyService) {
   }
 
   ngOnInit() {
-    this.authService.isAuthenticated().subscribe(authenticated => {
-      this.signedIn = authenticated;
-      if (authenticated) {
+    // also changes later: the interceptor reports an expired session
+    this.session.signedIn$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(signedIn => {
+      this.signedIn = signedIn;
+      this.menuOpen = false;
+      if (signedIn) {
         this.getUserProfile();
       }
     });
+    this.authService.isAuthenticated().subscribe();
   }
 
   /**
@@ -50,7 +58,7 @@ export class NavbarComponent implements OnInit {
         this.username = user.display_name || '';
         this.avatarUrl = imageUrl(user.images, 64);
       },
-      error: () => this.signedIn = false
+      error: error => console.error(error) // still logged in; an expired session is handled by the interceptor
     });
   }
 }

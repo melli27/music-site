@@ -95,6 +95,8 @@ export class PlaylistPromptComponent {
   tracks = signal<SuggestedTrack[]>([]);
   removed = signal<TrackHint[]>([]);
   saved = signal<SavedPlaylist | null>(null);
+  /** playlist in Spotify this draft belongs to: edits are saved to it; null = not created yet */
+  playlistId = signal<string | null>(null);
 
   busy = signal<Busy>(null);
   error = signal<ProfileError | null>(null);
@@ -154,6 +156,7 @@ export class PlaylistPromptComponent {
     if (!prompt || this.busy()) return;
     this.run('generate', this.suggest(prompt, [], this.count(), [], []), result => {
       this.usedPrompt.set(prompt);
+      this.playlistId.set(null);
       this.refinements.set([]);
       this.removed.set([]);
       this.apply(result, result.tracks);
@@ -210,8 +213,11 @@ export class PlaylistPromptComponent {
   save() {
     if (!this.tracks().length || this.busy()) return;
     const name = this.name().trim() || 'My playlist';
-    this.run('save', this.playlistService.save(name, this.usedPrompt(), this.tracks().map(t => t.uri)),
-      saved => this.saved.set(saved));
+    this.run('save', this.playlistService.save(name, this.usedPrompt(), this.tracks().map(t => t.uri), this.playlistId()),
+      saved => {
+        this.saved.set(saved);
+        this.playlistId.set(saved.id);
+      });
   }
 
   renamed(value: string) {
@@ -250,6 +256,10 @@ export class PlaylistPromptComponent {
       error: (error: unknown) => {
         console.error(`[playlist] ${kind} failed after ${Math.round(performance.now() - start)} ms`, error);
         this.idle();
+        // created without tracks: the next try fills this playlist instead of creating another one
+        if (error instanceof HttpErrorResponse && error.error?.code === 'PLAYLIST_INCOMPLETE') {
+          this.playlistId.set(error.error.playlistId);
+        }
         this.error.set(playlistErrorFor(error, kind));
       }
     });
@@ -300,6 +310,12 @@ function hint(track: SuggestedTrack): TrackHint {
 /** User-facing explanation; Gemini problems ({code}) are explained like on the music profile page. */
 export function playlistErrorFor(error: unknown, kind: Busy): ProfileError {
   const status = error instanceof HttpErrorResponse ? error.status : -1;
+  if (error instanceof HttpErrorResponse && error.error?.code === 'PLAYLIST_INCOMPLETE') {
+    return {
+      title: 'Songs couldn\'t be added',
+      text: 'The playlist was created in Spotify, but the songs are missing. Save again to add them to the same playlist.'
+    };
+  }
   if (error instanceof HttpErrorResponse && error.error?.code) {
     return errorFor(error);
   }
@@ -313,6 +329,7 @@ export function playlistErrorFor(error: unknown, kind: Busy): ProfileError {
     case 400:
       return { title: 'Check your description', text: 'Please describe the playlist in up to 500 characters.' };
     case 502:
+      if (kind === 'save') break;
       return {
         title: 'No fitting songs found',
         text: 'The suggested songs couldn\'t be found on Spotify. Try describing it a bit differently.'
@@ -326,4 +343,5 @@ export function playlistErrorFor(error: unknown, kind: Busy): ProfileError {
         ? { title: 'Saving failed', text: 'The playlist couldn\'t be created in Spotify. Please try again.' }
         : { title: 'Something went wrong', text: 'No suggestions this time. Please try again.' };
   }
+  return { title: 'Saving failed', text: 'Spotify couldn\'t be reached. Please try again.' };
 }

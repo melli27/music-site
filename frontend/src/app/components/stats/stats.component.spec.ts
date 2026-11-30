@@ -38,6 +38,35 @@ describe('StatsComponent', () => {
     backend.verify();
   });
 
+  it('explains failures and loads everything again on retry', () => {
+    spyOn(console, 'error');
+    const el: HTMLElement = fixture.nativeElement;
+    artistsReq(TimeRange.SHORT_TERM).flush(null, {status: 502, statusText: 'Bad Gateway'});
+    tracksReq(TimeRange.SHORT_TERM).flush(null, {status: 502, statusText: 'Bad Gateway'});
+    fixture.detectChanges();
+    expect(el.textContent).toContain('load your top artists');
+    expect(el.textContent).toContain('load your top tracks');
+    expect(el.textContent).not.toContain('No mood data');
+
+    (el.querySelector('.load-error button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    artistsReq(TimeRange.SHORT_TERM).flush({items: []});
+    tracksReq(TimeRange.SHORT_TERM).flush({items: []});
+    fixture.detectChanges();
+    expect(el.querySelector('.load-error')).toBeNull();
+    backend.verify();
+  });
+
+  it('still shows the tracks when only the audio features fail', () => {
+    spyOn(console, 'error');
+    artistsReq(TimeRange.SHORT_TERM).flush({items: []});
+    tracksReq(TimeRange.SHORT_TERM).flush({items: [track('1')]});
+    backend.expectOne(r => r.url.endsWith('/freqblog/bulk')).flush(null, {status: 502, statusText: 'Bad Gateway'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Song 1');
+    expect(fixture.nativeElement.textContent).toContain('load the mood analysis');
+  });
+
   it('drops responses of a range the user already switched away from', () => {
     const oldArtists = artistsReq(TimeRange.SHORT_TERM);
     const oldTracks = tracksReq(TimeRange.SHORT_TERM);

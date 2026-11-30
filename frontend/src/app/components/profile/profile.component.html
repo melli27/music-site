@@ -1,4 +1,12 @@
-<div class="profile-container" *ngIf="profile$ | async as profile">
+<ng-container *ngIf="state$ | async as profileState">
+<main class="page load-state" *ngIf="!profileState.profile">
+  <p class="muted" *ngIf="!profileState.failed" role="status">Loading...</p>
+  <div *ngIf="profileState.failed" role="alert">
+    <p>Couldn't load your Spotify profile.</p>
+    <button type="button" class="pill-btn" (click)="retry()">Try again</button>
+  </div>
+</main>
+<div class="profile-container" *ngIf="profileState.profile as profile">
   <div class="container">
     <div class="row">
       <div class="col-lg-4">
@@ -102,3 +110,4 @@
     </div>
   </div>
 </div>
+</ng-container>

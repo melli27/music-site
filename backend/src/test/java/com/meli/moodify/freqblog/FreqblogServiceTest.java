@@ -8,11 +8,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -22,10 +24,12 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /** FreqBlog lookups against a mocked FreqBlog API and the real (in-memory) cache table. */
@@ -49,6 +53,21 @@ class FreqblogServiceTest {
         server = MockRestServiceServer.bindTo(builder).build();
         clock = new MutableClock(START);
         service = new FreqblogService(builder, repository, new ObjectMapper(), clock, "test-key");
+    }
+
+    @Test
+    void badKeyIsBadGatewayNotUnauthorizedButRateLimitIsPassedOn() {
+        assertThat(statusWhenFreqblogAnswers(401)).isEqualTo(502);
+        assertThat(statusWhenFreqblogAnswers(403)).isEqualTo(502);
+        assertThat(statusWhenFreqblogAnswers(429)).isEqualTo(429);
+    }
+
+    private int statusWhenFreqblogAnswers(int status) {
+        server.reset();
+        server.expect(requestTo(BULK_URL)).andRespond(withStatus(HttpStatus.valueOf(status)));
+        return catchThrowableOfType(ResponseStatusException.class,
+                () -> service.bulkLookup(List.of(new BulkLookupItem("Song", "Artist", null))))
+                .getStatusCode().value();
     }
 
     @Test

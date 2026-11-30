@@ -1,7 +1,8 @@
 import {Component} from '@angular/core';
 import {AsyncPipe, NgForOf, NgIf} from '@angular/common';
 import {RouterLink} from '@angular/router';
-import {catchError, map, Observable, of} from 'rxjs';
+import {BehaviorSubject, catchError, map, Observable, of, startWith, switchMap} from 'rxjs';
+import {SpotifyUser} from '../../dtos/SpotifyUser';
 import {SpotifyService} from '../../services/spotify/spotify.service';
 import {Playlist} from '../../dtos/Playlist';
 import {COVER_COLORS, imageUrl} from '../../utils/spotify';
@@ -10,6 +11,12 @@ import {COVER_COLORS, imageUrl} from '../../utils/spotify';
  * "failed" from "still loading". */
 interface CreatedPlaylists {
   playlists: Playlist[] | null;
+}
+
+/** profile: loaded, failed: couldn't be loaded, neither: loading */
+interface ProfileState {
+  profile?: SpotifyUser;
+  failed?: boolean;
 }
 
 @Component({
@@ -23,13 +30,23 @@ export class ProfileComponent {
 
   static readonly SHOWN_PLAYLISTS = 5;
 
-  readonly profile$;
+  private readonly reload$ = new BehaviorSubject<void>(undefined);
+  readonly state$: Observable<ProfileState>;
   readonly createdPlaylists$: Observable<CreatedPlaylists>;
   readonly imageUrl = imageUrl;
   readonly colors = COVER_COLORS;
 
   constructor(spotifyService: SpotifyService) {
-    this.profile$ = spotifyService.profile$;
+    this.state$ = this.reload$.pipe(
+      switchMap(() => spotifyService.profile$.pipe(
+        map((profile): ProfileState => ({profile})),
+        startWith<ProfileState>({}),
+        catchError(error => {
+          console.error(error);
+          return of<ProfileState>({failed: true});
+        })
+      ))
+    );
     // Spotify lists the newest playlists first; 50 is its maximum per page
     this.createdPlaylists$ = spotifyService.getPlaylists(50).pipe(
       map(page => ({
@@ -37,6 +54,10 @@ export class ProfileComponent {
       })),
       catchError(() => of({playlists: null}))
     );
+  }
+
+  retry() {
+    this.reload$.next();
   }
 }
 

@@ -25,6 +25,14 @@ describe('MainComponent', () => {
 
   afterEach(() => localStorage.removeItem(BASELINE_CACHE_KEY));
 
+  it('explains when the mood analysis fails', () => {
+    spyOn(console, 'error');
+    backend.expectOne(r => r.url.endsWith('/stats/recent-tracks')).flush(recent(['1']));
+    backend.expectOne(`${API_URL}/freqblog/bulk`).flush(null, {status: 502, statusText: 'Bad Gateway'});
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('load the mood analysis');
+  });
+
   function flushProfileAndMonthStats() {
     backend.expectOne(`${API_URL}/user-profile`).flush({display_name: 'Meli', images: []});
     backend.expectOne(r => r.url.endsWith('/stats/top-artists')).flush({items: []});

@@ -100,6 +100,42 @@ public class SpotifyService {
                 .body(Playlist.class);
     }
 
+    /** Changes name and description of one of the user's playlists. */
+    public void updatePlaylistDetails(@NonNull String token, String playlistId, String name, String description) {
+        restClient.put()
+                .uri("/playlists/{id}", playlistId)
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("name", name, "description", description))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    /** Replaces all tracks of a playlist: the first 100 overwrite the old ones, the rest is appended. */
+    public void replacePlaylistItems(@NonNull String token, String playlistId, List<String> uris) {
+        int first = Math.min(MAX_ITEMS_PER_REQUEST, uris.size());
+        restClient.put()
+                .uri("/playlists/{id}/items", playlistId)
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("uris", uris.subList(0, first)))
+                .retrieve()
+                .toBodilessEntity();
+        addPlaylistItems(token, playlistId, uris.subList(first, uris.size()));
+    }
+
+    /**
+     * Removes a playlist from the user's library (Spotify's way of deleting it). Spotify may answer 403,
+     * because its docs ask for scopes moodify doesn't request.
+     */
+    public void removePlaylist(@NonNull String token, String playlistId) {
+        restClient.delete()
+                .uri(uri -> uri.path("/me/library").queryParam("uris", "{uri}").build("spotify:playlist:" + playlistId))
+                .headers(headers -> headers.setBearerAuth(token))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     /** Appends tracks to a playlist, 100 per request (Spotify's limit). */
     public void addPlaylistItems(@NonNull String token, String playlistId, List<String> uris) {
         for (int from = 0; from < uris.size(); from += MAX_ITEMS_PER_REQUEST) {

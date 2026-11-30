@@ -26,12 +26,15 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -158,12 +161,80 @@ class PlaylistPromptServiceTest {
                                 .thenReturn(created);
 
                 var saved = service.save("token", new SavePlaylistRequest("Saturday Jazz", "Jazz\nfor Saturday",
-                                List.of("spotify:track:t1", "bad", "spotify:track:t3", "spotify:track:t1")));
+                                List.of("spotify:track:t1", "bad", "spotify:track:t3", "spotify:track:t1"), null));
 
                 assertThat(saved.url()).isEqualTo("https://open.spotify.com/playlist/p1");
                 verify(spotify).createPlaylist("token", "Saturday Jazz", "Made with moodify from: “Jazz for Saturday”",
                                 false);
                 verify(spotify).addPlaylistItems("token", "p1", List.of("spotify:track:t1", "spotify:track:t3"));
+        }
+
+        @Test
+        void savingAgainUpdatesTheSamePlaylist() {
+                var saved = service.save("token", save("p1"));
+
+                assertThat(saved.id()).isEqualTo("p1");
+                verify(spotify).updatePlaylistDetails("token", "p1", "Jazz", "Made with moodify");
+                verify(spotify).replacePlaylistItems("token", "p1", List.of("spotify:track:t1"));
+                verify(spotify, never()).createPlaylist(any(), any(), any(), anyBoolean());
+        }
+
+        @Test
+        void aPlaylistThatNoLongerExistsIsCreatedAgain() throws Exception {
+                doThrow(error(HttpStatus.NOT_FOUND)).when(spotify).updatePlaylistDetails(any(), any(), any(), any());
+                createsPlaylist("p2");
+
+                assertThat(service.save("token", save("p1")).id()).isEqualTo("p2");
+        }
+
+        @Test
+        void failedUpdateNeverRemovesThePlaylist() {
+                doThrow(error(HttpStatus.TOO_MANY_REQUESTS)).when(spotify).replacePlaylistItems(any(), any(), any());
+
+                assertThatThrownBy(() -> service.save("token", save("p1")))
+                                .isInstanceOf(HttpClientErrorException.TooManyRequests.class);
+                verify(spotify, never()).removePlaylist(any(), any());
+        }
+
+        @Test
+        void newPlaylistIsRemovedWhenItsTracksCannotBeAdded() throws Exception {
+                createsPlaylist("p1");
+                doThrow(error(HttpStatus.TOO_MANY_REQUESTS)).when(spotify).addPlaylistItems(any(), any(), any());
+
+                assertThatThrownBy(() -> service.save("token", save(null)))
+                                .isInstanceOf(HttpClientErrorException.TooManyRequests.class);
+                verify(spotify).removePlaylist("token", "p1");
+        }
+
+        @Test
+        void playlistThatCannotBeRemovedIsReportedSoTheNextSaveReusesIt() throws Exception {
+                createsPlaylist("p1");
+                doThrow(error(HttpStatus.BAD_REQUEST)).when(spotify).addPlaylistItems(any(), any(), any());
+                doThrow(error(HttpStatus.FORBIDDEN)).when(spotify).removePlaylist(any(), any());
+
+                assertThatThrownBy(() -> service.save("token", save(null)))
+                                .isInstanceOfSatisfying(PlaylistIncompleteException.class,
+                                                e -> assertThat(e.getPlaylistId()).isEqualTo("p1"));
+        }
+
+        @Test
+        void invalidPlaylistIdIsRejected() {
+                assertThatThrownBy(() -> service.save("token", save("../me")))
+                                .isInstanceOfSatisfying(ResponseStatusException.class,
+                                                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+
+        private void createsPlaylist(String id) throws Exception {
+                when(spotify.createPlaylist(any(), any(), any(), anyBoolean()))
+                                .thenReturn(mapper.readValue("{\"id\": \"" + id + "\"}", Playlist.class));
+        }
+
+        private static SavePlaylistRequest save(String playlistId) {
+                return new SavePlaylistRequest("Jazz", null, List.of("spotify:track:t1"), playlistId);
+        }
+
+        private static HttpClientErrorException error(HttpStatus status) {
+                return HttpClientErrorException.create(status, "", HttpHeaders.EMPTY, new byte[0], null);
         }
 
         @Test

@@ -1,4 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {HttpClient} from '@angular/common/http';
 import {HttpTestingController} from '@angular/common/http/testing';
 import {NavbarComponent} from './navbar.component';
 import {AuthService} from '../../services/auth/auth.service';
@@ -23,6 +24,27 @@ describe('NavbarComponent', () => {
     fixture.detectChanges();
     expect(el().textContent).toContain('Log in');
     backend.verify(); // no profile request
+  });
+
+  it('shows the login button again when the session expires', () => {
+    backend.expectOne(`${API_URL}/auth`).flush(true);
+    backend.expectOne(`${API_URL}/user-profile`).flush({display_name: 'Meli', images: []});
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Meli');
+
+    TestBed.inject(HttpClient).get(`${API_URL}/playlists`).subscribe({error: () => undefined});
+    backend.expectOne(`${API_URL}/playlists`).flush(null, {status: 401, statusText: 'Unauthorized'});
+    fixture.detectChanges();
+    expect(el().textContent).not.toContain('Meli');
+    expect(el().textContent).toContain('Log in');
+  });
+
+  it('stays logged in when only the profile fails to load', () => {
+    spyOn(console, 'error');
+    backend.expectOne(`${API_URL}/auth`).flush(true);
+    backend.expectOne(`${API_URL}/user-profile`).flush(null, {status: 502, statusText: 'Bad Gateway'});
+    fixture.detectChanges();
+    expect(el().querySelector('.profile-btn')).not.toBeNull();
   });
 
   it('shows the user and logs out from the menu', () => {

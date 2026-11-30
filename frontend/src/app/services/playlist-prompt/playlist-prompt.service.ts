@@ -17,8 +17,8 @@ export class PlaylistPromptService {
     return this.http.post<Suggestions>(`${API_URL}/playlist-prompt/suggestions`, request);
   }
 
-  /** Creates a private playlist in the user's Spotify account. */
-  save(name: string, prompt: string, uris: string[]): Observable<SavedPlaylist> {
-    return this.http.post<SavedPlaylist>(`${API_URL}/playlist-prompt/playlists`, { name, prompt, uris });
+  /** Creates a private playlist in the user's Spotify account, or updates {@code playlistId} if set. */
+  save(name: string, prompt: string, uris: string[], playlistId: string | null): Observable<SavedPlaylist> {
+    return this.http.post<SavedPlaylist>(`${API_URL}/playlist-prompt/playlists`, { name, prompt, uris, playlistId });
   }
 }

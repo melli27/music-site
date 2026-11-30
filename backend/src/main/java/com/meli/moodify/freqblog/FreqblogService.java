@@ -52,9 +52,13 @@ public class FreqblogService {
                 .baseUrl(BASE_URL)
                 .defaultHeader("X-Api-Key", apiKey)
                 .defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {
-                    // pass FreqBlog's status (429 rate limit, 401 bad key...) on to the frontend
-                    throw new ResponseStatusException(response.getStatusCode(),
-                            "FreqBlog request failed: " + response.getStatusText());
+                    // FreqBlog's status (e.g. 429 rate limit) is passed on, except 401/403 (bad key):
+                    // the frontend would treat a 401 as "session expired".
+                    int status = response.getStatusCode().value();
+                    log.warn("FreqBlog returned {}", status);
+                    throw new ResponseStatusException(
+                            status == 401 || status == 403 ? HttpStatus.BAD_GATEWAY : response.getStatusCode(),
+                            "FreqBlog request failed: " + status);
                 })
                 .build();
     }

@@ -1,6 +1,7 @@
 import {Injectable} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
-import {catchError, Observable, of} from 'rxjs';
+import {catchError, Observable, of, tap} from 'rxjs';
+import {SessionService} from '../session/session.service';
 import {API_URL, LOGOUT_URL, XSRF_COOKIE} from '../../config';
 import {readCookie} from '../api.interceptor';
 import {BASELINE_CACHE_KEY} from '../../utils/mood';
@@ -10,14 +11,15 @@ import {BASELINE_CACHE_KEY} from '../../utils/mood';
 })
 export class AuthService {
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private session: SessionService) {}
 
   isAuthenticated(): Observable<boolean> {
     return this.http.get<boolean>(`${API_URL}/auth`).pipe(
       catchError(error => {
         console.error('Error checking authentication status', error);
         return of(false);
-      })
+      }),
+      tap(authenticated => this.session.set(authenticated))
     );
   }
 

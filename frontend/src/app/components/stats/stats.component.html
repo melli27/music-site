@@ -10,9 +10,15 @@
     </div>
   </header>
 
+  <div class="panel load-error" *ngIf="failed()" role="alert">
+    <p>Some of your statistics couldn't be loaded.</p>
+    <button type="button" class="pill-btn" (click)="retry()">Try again</button>
+  </div>
+
   <!-- Top artists -->
   <section class="panel">
     <h2 class="section-title title">Top artists</h2>
+    <p *ngIf="artistsError()" class="muted">Couldn't load your top artists.</p>
     <div class="artists">
       <div class="artist" *ngFor="let a of topFive(); let i = index">
         <div class="artist-img" [style.background]="colors[i % colors.length]">
@@ -29,6 +35,7 @@
     <!-- Top tracks -->
     <section class="panel tracks">
       <h2 class="section-title">Top tracks</h2>
+      <p *ngIf="tracksError()" class="muted">Couldn't load your top tracks.</p>
       <ol>
         <li *ngFor="let t of topTracks(); let i = index">
           <span class="display rank">{{ i + 1 }}</span>
@@ -52,7 +59,8 @@
       <h2 class="section-title">Top genres</h2>
       <p class="faint sub">Based on your top {{ features().length || tracks().length }} tracks</p>
       <p *ngIf="moodLoading()" class="muted">Analysing your top tracks…</p>
-      <p *ngIf="!moodLoading() && genres().length === 0" class="muted">No genre data available.</p>
+      <p *ngIf="analysisFailed()" class="muted">Couldn't load your genres.</p>
+      <p *ngIf="!moodLoading() && !analysisFailed() && genres().length === 0" class="muted">No genre data available.</p>
       <div class="genre" *ngFor="let g of genres(); let first = first">
         <div class="genre-label"><span>{{ g.name }}</span><span class="muted">{{ g.percent }} %</span></div>
         <div class="bar"><span [style.width.%]="g.width" [style.background]="first ? 'var(--accent)' : '#5B6070'"></span></div>
@@ -67,7 +75,8 @@
       <span class="faint">from your top {{ features().length || tracks().length }} tracks · data by FreqBlog</span>
     </div>
     <p *ngIf="moodLoading()" class="muted">Analysing your top tracks…</p>
-    <p *ngIf="!moodLoading() && !mood()" class="muted">No mood data available.</p>
+    <p *ngIf="analysisFailed()" class="muted">Couldn't load the mood analysis.</p>
+    <p *ngIf="!moodLoading() && !analysisFailed() && !mood()" class="muted">No mood data available.</p>
     <ng-container *ngIf="mood() as mood">
     <p class="display mood-name">{{ mood.label }}</p>
     <div class="mood-grid">

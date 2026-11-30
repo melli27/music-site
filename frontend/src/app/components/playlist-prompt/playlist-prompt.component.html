@@ -103,7 +103,7 @@
               </span>
             </div>
             <div class="pl-info">
-              <p class="status" *ngIf="!saved()">Draft · not saved yet</p>
+              <p class="status" *ngIf="!saved()">{{ playlistId() ? 'Changes not saved yet' : 'Draft · not saved yet' }}</p>
               <p class="status saved" *ngIf="saved()"><i class="bi bi-check-circle-fill"></i> Saved in Spotify</p>
               <input class="display pl-name" aria-label="Playlist name" maxlength="100" [value]="name()"
                 (input)="renamed($any($event.target).value)">
@@ -165,7 +165,8 @@
                 [disabled]="!tracks().length || busy() !== null">
                 <i class="bi" [class.bi-plus-lg]="busy() !== 'save'" [class.bi-arrow-clockwise]="busy() === 'save'"
                   [class.spin]="busy() === 'save'"></i>
-                {{ busy() === 'save' ? 'Creating…' : 'Create in Spotify' }}
+                {{ playlistId() ? (busy() === 'save' ? 'Updating…' : 'Update in Spotify')
+                  : (busy() === 'save' ? 'Creating…' : 'Create in Spotify') }}
               </button>
             </ng-template>
           </footer>

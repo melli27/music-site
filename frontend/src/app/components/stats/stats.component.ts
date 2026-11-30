@@ -43,6 +43,13 @@ export class StatsComponent {
   tracks = signal<Track[]>([]);
   features = signal<FreqblogTrack[]>([]);
   moodLoading = signal(false);
+  artistsError = signal(false);
+  tracksError = signal(false);
+  /** tracks loaded, but their audio features didn't */
+  featuresError = signal(false);
+  failed = computed(() => this.artistsError() || this.tracksError() || this.featuresError());
+  analysisFailed = computed(() => this.tracksError() || this.featuresError());
+  private attempt = signal(0);
 
   currentRange = computed(() => this.ranges.find(r => r.value === this.range())!);
   topFive = computed(() => this.artists().slice(0, 5));
@@ -73,12 +80,15 @@ export class StatsComponent {
 
   constructor(private spotifyService: SpotifyService, private freqblogService: FreqblogService) {
     // switchMap drops responses of a previous range, so fast switching can't mix up the data
-    const range$ = toObservable(this.range);
+    // (a new attempt loads the same range again)
+    const range$ = toObservable(computed(() => ({range: this.range(), attempt: this.attempt()})));
 
     range$.pipe(
-      switchMap(range => this.spotifyService.getTopArtists(StatsComponent.ARTIST_COUNT, 0, range).pipe(
+      tap(() => this.artistsError.set(false)),
+      switchMap(({range}) => this.spotifyService.getTopArtists(StatsComponent.ARTIST_COUNT, 0, range).pipe(
         catchError(error => {
           console.error(error);
+          this.artistsError.set(true);
           return of(null);
         }))),
       takeUntilDestroyed()
@@ -87,14 +97,23 @@ export class StatsComponent {
     range$.pipe(
       tap(() => {
         this.features.set([]);
+        this.tracksError.set(false);
+        this.featuresError.set(false);
         this.moodLoading.set(true);
       }),
       // Top tracks, then their audio features from FreqBlog (one bulk call) for mood and genres
-      switchMap(range => this.spotifyService.getTopTracks(StatsComponent.MOOD_TRACK_COUNT, 0, range).pipe(
+      switchMap(({range}) => this.spotifyService.getTopTracks(StatsComponent.MOOD_TRACK_COUNT, 0, range).pipe(
         tap(data => this.tracks.set(data.items ?? [])),
-        switchMap(data => data.items?.length ? this.freqblogService.bulkLookupSpotifyTracks(data.items) : of(null)),
+        switchMap(data => data.items?.length ? this.freqblogService.bulkLookupSpotifyTracks(data.items).pipe(
+          catchError(error => {
+            console.error(error);
+            this.featuresError.set(true);
+            return of(null);
+          })) : of(null)),
         catchError(error => {
           console.error(error);
+          this.tracks.set([]);
+          this.tracksError.set(true);
           return of(null);
         }))),
       takeUntilDestroyed()
@@ -106,6 +125,10 @@ export class StatsComponent {
 
   setRange(range: TimeRange) {
     this.range.set(range);
+  }
+
+  retry() {
+    this.attempt.update(n => n + 1);
   }
 
   playTrack(track: Track) {

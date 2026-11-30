@@ -1,77 +1,166 @@
 # moodify
 
-Full-stack music analytics app that connects to Spotify via OAuth2, fetches user listening data, and analyses the mood of your music with audio features from FreqBlog.
+**See what your Spotify listening says about you, and turn a sentence into a playlist.**
 
-## What This Project Does
+![Demo: typing "Rain, coffee, lo-fi", getting a playlist draft and saving it to Spotify](docs/images/demo.gif)
 
-- Authenticates users with Spotify OAuth2.
-- Shows Spotify profile data.
-- Displays top artists and top tracks across time ranges.
-- Displays recently played tracks.
-- Analyses the mood (energy, positivity, danceability, acousticness) of your recent and top tracks and compares it with your 6-month average.
-- Shows genre shares of your top tracks.
-- Writes an AI music profile (listener type, short text, traits) from your top artists, tracks and genres of the last 6 months with the Gemini API.
+**Contents:** [Overview](#overview) · [Why I built this](#why-i-built-this) · [Screenshots](#screenshots) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Running the tests](#running-the-tests) · [Known issues](#known-issues) · [To do](#to-do)
 
-## Tech Stack
+## Overview
 
-- Frontend: Angular 19, TypeScript, Bootstrap (CSS only)
-- Backend: Spring Boot 3, Spring Security OAuth2 Client, Spring Data JPA
-- Database: PostgreSQL (cache for FreqBlog audio features, so the monthly quota lasts)
-- API docs: springdoc OpenAPI (Swagger UI)
-- Container support: Docker Compose (PostgreSQL service)
+moodify is a web app that connects to your Spotify account and helps you understand and use your own music taste. After logging in with Spotify, you can:
 
-## Project Structure
+- **See your listening habits:** your top artists, tracks and genres for the last 4 weeks, the last 6 months or all time.
+- **Discover your current mood:** how energetic, positive, danceable and acoustic your recent songs are, compared with your last 6 months.
+- **Read your music profile:** an AI gives you a listener type, such as "The Lamplit Wanderer", and describes your taste in a short text. You can share it as an image.
+- **Create playlists by describing them:** type "Techno for Saturday night, 130 BPM" and get a list of songs. Choose how familiar they should be, remove songs or ask for changes such as "a bit darker", then save the playlist to Spotify.
+- **Listen right away:** play songs in a small Spotify player inside the app.
+
+## Why I built this
+
+moodify is a personal project. I love music and wanted to understand my own listening beyond what Spotify Wrapped shows once a year. I also wanted playlists that fit a mood or an occasion without having to search for every song by hand.
+
+It was also a way to learn: I wanted to build a complete application with Angular and Spring Boot, and to build real features on top of an AI model.
+
+## Screenshots
+
+The screenshots and the demo show the real interface with made-up artists, songs, cover pics, and AI responses. 
+
+**Home: recently played songs and current mood**
+
+![Home page with recently played songs and a mood analysis](docs/images/home.png)
+
+**Statistics: top artists, tracks, genres and mood**
+
+![Statistics page with top artists, tracks and genres](docs/images/statistics.png)
+
+**Music profile: an AI-written description of your taste**
+
+![Music profile page with a listener type and a description](docs/images/music-profile.png)
+
+**Share card: the listener type as an image**
+
+![Popup with the share image of the listener type](docs/images/share-card.png)
+
+**Playlist per prompt: a playlist draft from a description**
+
+![Playlist page with the prompt on the left and the suggested songs on the right](docs/images/playlist.png)
+
+## Tech stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | Angular 19, TypeScript, RxJS, SCSS, Bootstrap 5 (CSS and icons) |
+| Backend | Java 21, Spring Boot 3.5, Spring Security (OAuth2 login), Spring Data JPA |
+| Database | PostgreSQL 18, run with Docker Compose |
+| AI | Google Gemini API with structured JSON output |
+| Music data | Spotify Web API, Spotify iFrame player, FreqBlog API (audio features) |
+| API docs | springdoc OpenAPI (Swagger UI) |
+| Tests | JUnit 5, Spring Boot Test, H2 (backend); Jasmine, Karma (frontend) |
+
+### How it works
+
+Some design decisions:
+
+- **Keys and tokens stay on the server.** The browser only holds a session cookie and a CSRF token.
+- **AI suggestions are checked.** Gemini only suggests songs by name. The backend looks each one up on Spotify and drops those without a match for both title and artist.
+- **Busy AI models are skipped.** If a Gemini model is overloaded, rate limited or too slow, the backend asks the next one in a configurable list.
+- **API quotas are protected.** Audio features and music profiles are stored in the database, so repeat visits don't request them again.
+
+### Project structure
 
 ```text
 moodify/
-  backend/     Spring Boot API and OAuth2 integration
-  frontend/    Angular client
-  docker-compose.yml
+├── backend/             Spring Boot API
+│   └── src/main/java/com/meli/moodify/
+│       ├── auth/        login status
+│       ├── config/      CORS, OpenAPI, error handling
+│       ├── freqblog/    audio features and their cache
+│       ├── gemini/      Gemini client and fallback models
+│       ├── playlist/    playlist per prompt
+│       ├── profile/     AI music profile
+│       ├── security/    OAuth2 login, sessions, CSRF
+│       └── spotify/     Spotify Web API client
+├── frontend/            Angular app
+│   └── src/app/
+│       ├── components/  pages, navbar and player
+│       ├── dtos/        API types
+│       ├── services/    API calls, login guard, interceptor
+│       └── utils/       mood calculation, share image
+├── docs/images/         README images
+└── docker-compose.yml   PostgreSQL
 ```
 
-## Prerequisites
+## Getting started
 
-- Java 21+
-- Node.js 20+ and npm
-- Docker (recommended for local PostgreSQL)
-- A Spotify developer application (Client ID and Client Secret)
+### 1. Install the prerequisites
 
-## Local Setup
+- [Git](https://git-scm.com/)
+- [JDK 21](https://adoptium.net/temurin/releases/?version=21). Check with `java -version`, and make sure `JAVA_HOME` points to it.
+- [Node.js](https://nodejs.org/) 20 or 22, with npm
+- [Docker](https://www.docker.com/) with Docker Compose
 
-### 1) Configure secrets (.env)
+Maven is not needed, because the project includes the Maven wrapper.
 
-Credentials are not stored in the repository. They live in a `.env` file in the repository root, which is listed in `.gitignore` and never committed.
+### 2. Clone the repository
 
-Copy the template and fill in your values:
+```bash
+git clone https://github.com/melli27/moodify.git
+cd moodify
+```
+
+### 3. Get the API credentials
+
+**Spotify (required)**
+
+1. Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and select the Web API.
+2. Add exactly this redirect URI: `http://127.0.0.1:8080/api/v1/login/oauth2/code/spotify`
+3. Copy the client ID and client secret.
+4. While the app is in Spotify's development mode, add every Spotify account that should be able to log in under *User Management*.
+
+**FreqBlog (required)**: get an API key for the [FreqBlog API](https://api.freqblog.com).
+
+**Gemini (optional)**: create an API key in [Google AI Studio](https://aistudio.google.com/). Without it, the music profile and playlist generation are unavailable, but everything else works.
+
+### 4. Create the `.env` file
+
+From the repository root:
 
 ```bash
 cp .env.example .env
 ```
 
-```properties
-DB_USERNAME=your_db_user
-DB_PASSWORD=your_db_password
-SPOTIFY_CLIENT_ID=your_spotify_client_id
-SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-FREQBLOG_API_KEY=your_freqblog_api_key
-GEMINI_API_KEY=your_gemini_api_key
-```
+Then fill in the values:
 
-`GEMINI_API_KEY` (from Google AI Studio) is optional: without it, only the music profile page is unavailable. The models can be changed per feature with `GEMINI_MUSIC_PROFILE_MODEL` and `GEMINI_PLAYLIST_MODEL`; `GEMINI_FALLBACK_MODELS` (comma separated) is tried when a model is busy.
+| Variable | Value |
+| --- | --- |
+| `DB_USERNAME` | any name; the database user is created with it |
+| `DB_PASSWORD` | any password |
+| `SPOTIFY_CLIENT_ID` | from the Spotify dashboard |
+| `SPOTIFY_CLIENT_SECRET` | from the Spotify dashboard |
+| `FREQBLOG_API_KEY` | your FreqBlog key |
+| `GEMINI_API_KEY` | your Gemini key, or empty |
 
-How the values are used:
+`.env` is ignored by Git. Never commit it.
 
-- `docker-compose.yml` reads `.env` automatically to create the PostgreSQL user.
-- `backend/src/main/resources/application-dev.yml` references them as `${DB_USERNAME}`, `${SPOTIFY_CLIENT_ID}`, etc., and loads `.env` through `spring.config.import` (works whether the backend is started from the repository root or from `backend/`).
-- Regular environment variables with the same names override `.env`, which is the recommended approach for production.
+<details>
+<summary>Optional Gemini settings</summary>
 
-Important:
+These can also be added to `.env`:
 
-- Never commit `.env`. Run `git status` before committing and make sure it is not listed.
-- If a secret is ever pushed to GitHub, deleting it is not enough because it stays in git history. Regenerate the Spotify client secret in the Spotify developer dashboard and change the database password.
-- When adding a new secret, add its name (without the value) to `.env.example` so other developers know to set it.
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GEMINI_MUSIC_PROFILE_MODEL` | `gemini-3.6-flash` | first model asked for the profile |
+| `GEMINI_MUSIC_PROFILE_THINKING` | `low` | `low`, `medium` or `high` |
+| `GEMINI_MUSIC_PROFILE_TIMEOUT_SECONDS` | `90` | timeout per model |
+| `GEMINI_PLAYLIST_MODEL` | `gemini-3.8-flash` | first model asked for playlists |
+| `GEMINI_PLAYLIST_THINKING` | `low` | `low`, `medium` or `high` |
+| `GEMINI_PLAYLIST_TIMEOUT_SECONDS` | `25` | timeout per model |
+| `GEMINI_FALLBACK_MODELS` | `gemini-3.6-flash,gemini-3.5-flash-lite` | models asked next, comma separated |
 
-### 2) Start PostgreSQL
+</details>
+
+### 5. Start the database
 
 From the repository root:
 
@@ -79,122 +168,115 @@ From the repository root:
 docker compose up -d postgres
 ```
 
-The database uses the `DB_USERNAME` and `DB_PASSWORD` values from `.env`:
+PostgreSQL now runs on port 5432. The tables are created when the backend starts.
 
-- Host: localhost
-- Port: 5432
-- Database: moodify
+### 6. Start the backend
 
-### 3) Configure Spotify OAuth
-
-In your Spotify developer dashboard:
-
-- Create or use an app.
-- Add redirect URI: http://127.0.0.1:8080/api/v1/login/oauth2/code/spotify
-- Copy the Client ID and Client Secret into `.env`.
-
-### 4) Run Backend (Spring Boot)
-
-From backend:
+In a new terminal, from the repository root:
 
 ```bash
-./mvnw spring-boot:run
+cd backend
 ```
 
-Windows (PowerShell or CMD):
+macOS / Linux / Git Bash:
 
 ```bash
-mvnw.cmd spring-boot:run
+sh ./mvnw spring-boot:run
 ```
 
-Backend defaults:
+Windows PowerShell:
 
-- Base URL: http://127.0.0.1:8080
-- Context path: /api/v1
-- Swagger UI: http://127.0.0.1:8080/api/v1/swagger-ui/index.html
+```powershell
+.\mvnw.cmd spring-boot:run
+```
 
-### 5) Run Frontend (Angular)
+The API runs at `http://127.0.0.1:8080/api/v1`, with [Swagger UI](http://127.0.0.1:8080/api/v1/swagger-ui/index.html) for the API documentation.
 
-From frontend:
+### 7. Start the frontend
+
+In another terminal, from the repository root:
 
 ```bash
-npm install
+cd frontend
+npm ci
 npm start
 ```
 
-Frontend runs at:
+Open **http://127.0.0.1:4200** and log in with Spotify. Use `127.0.0.1`, not `localhost`, or the login will not work.
 
-- http://127.0.0.1:4200
+### Building
 
-Use `127.0.0.1`, not `localhost`: the session and CSRF cookies are bound to the host name, and CORS only allows `http://127.0.0.1:4200` (configurable via `app.frontend-url`).
+```bash
+# Backend: creates target/moodify-0.0.1-SNAPSHOT.jar
+cd backend
+sh ./mvnw clean package        # PowerShell: .\mvnw.cmd clean package
 
-## Authentication Flow
+# Frontend: creates dist/moodify-frontend/ (run from the repository root)
+cd frontend
+npm run build
+```
 
-1. Open frontend at http://127.0.0.1:4200.
-2. Click Sign in.
-3. Browser is redirected to backend OAuth entry point:
-   - http://127.0.0.1:8080/api/v1/oauth2/authorization/spotify
-4. After successful login, backend redirects to:
-   - http://127.0.0.1:4200/home
+To run the packaged backend, start it from `backend/` so that it finds `.env`:
 
-The frontend uses cookie-based session authentication and sends requests with credentials (see `api.interceptor.ts`).
+```bash
+java -jar target/moodify-0.0.1-SNAPSHOT.jar
+```
 
-- API calls without a valid session get `401`; the frontend then returns to the landing page.
-- CSRF protection is enabled: the backend sets an `XSRF-TOKEN` cookie, and the frontend sends it back as `X-XSRF-TOKEN` header on POST/PUT/DELETE requests.
-- Logout is `POST /api/v1/logout` (with the CSRF token).
+## Running the tests
 
-## Main API Endpoints
+The tests need no API keys, `.env` file or running database. The backend tests use an in-memory database, and external APIs are mocked.
 
-All endpoints are under /api/v1.
+### Backend (61 tests)
 
-- GET /auth
-  - Returns authentication status.
-- GET /user-profile
-  - Returns Spotify user profile.
-- GET /stats/top-artists?timeRange=...&limit=...&offset=...
-- GET /stats/top-tracks?timeRange=...&limit=...&offset=...
-- GET /stats/recent-tracks?limit=...&after=...&before=...
-- GET /playlists?limit=...&offset=...
-- POST /freqblog/bulk
-  - Body: up to 200 `{track, artist, isrc}` items; returns FreqBlog audio features (cached in the database).
-- GET /music-profile
-  - Saved AI music profile of the user; generated with Gemini on the first call.
-- POST /music-profile/regenerate
-  - Writes a new profile from the current listening data.
-- POST /logout
+```bash
+cd backend
+sh ./mvnw test                 # PowerShell: .\mvnw.cmd test
+```
 
-Limits follow Spotify's range (1-50); other values get `400`.
+To run a single test class:
 
-## Frontend Scripts
+```bash
+sh ./mvnw test -Dtest=GeminiClientTest                  # macOS / Linux / Git Bash
+```
 
-From frontend:
+```powershell
+.\mvnw.cmd test "-Dtest=GeminiClientTest"
+```
 
-- npm start: run Angular dev server
-- npm run build: build app
-- npm test: run unit tests (`npx ng test --watch=false --browsers=ChromeHeadless` for a single run)
+### Frontend (50 tests)
 
-## Backend Commands
+Requires Google Chrome, and `npm ci` must have been run once.
 
-From backend:
+```bash
+cd frontend
+npm test                                                # watch mode
+npm test -- --watch=false --browsers=ChromeHeadless     # single run
+```
 
-- ./mvnw test (or mvnw.cmd test on Windows); tests use an in-memory H2 database, so neither Docker nor `.env` is needed
-- ./mvnw spring-boot:run (or mvnw.cmd spring-boot:run on Windows)
-- npm start / npm test: shortcuts for the two commands above (Windows)
+In PowerShell, use `npx ng test --watch=false --browsers=ChromeHeadless` for the single run.
 
-## Troubleshooting
+## Known issues
 
-- 401 or redirect loop:
-  - Make sure Spotify redirect URI exactly matches: http://127.0.0.1:8080/api/v1/login/oauth2/code/spotify
-  - Confirm backend is running on port 8080 and frontend on 4200.
-- CORS issues:
-  - Backend CORS allows only `app.frontend-url` (default http://127.0.0.1:4200). Open the frontend via 127.0.0.1, not localhost.
-- DB connection errors:
-  - Verify postgres container is healthy and credentials match backend config.
+**Pages**
 
-## Notes
+- "Top genre" on the home page stays empty if Spotify returns no genres for the top artists.
+- The *Privacy* and *Legal notice* links in the footer lead nowhere yet.
 
-- The backend URL of the frontend is set in `frontend/src/app/config.ts`, the frontend URL of the backend in `app.frontend-url` (`application.yml`).
+**Playlists**
 
-## License
+- Refining a playlist with more than 50 songs shortens it to at most 50.
+- Saving more than 200 songs fails with an error message about the description.
 
-No license file is currently defined in this repository.
+**AI**
+
+- Other models are only tried when one is busy, rate limited or too slow. An unknown model name fails immediately.
+- The overload message always says "We tried 3 times", regardless of how many models were asked.
+- AI text can be inaccurate, and suggested songs may not match the requested tempo or mood exactly.
+
+## To do
+
+- [ ] Limit how often a user can call the AI features
+- [ ] Add license and privacy and legal notice pages
+- [ ] Add tests for the music profile page, the share image and the mini player
+- [ ] Reduce the initial bundle size (about 630 kB, warning limit 500 kB)
+- [ ] Add a production configuration: configurable URLs, database migrations and persistent sessions

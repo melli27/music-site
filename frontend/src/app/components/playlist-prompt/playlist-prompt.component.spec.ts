@@ -70,6 +70,37 @@ describe('PlaylistPromptComponent', () => {
     backend.verify();
   });
 
+  const saveReq = () => backend.expectOne(r => r.url.endsWith('/playlist-prompt/playlists'));
+
+  it('saves edits to the same playlist, a new prompt to a new one', () => {
+    component.save();
+    const first = saveReq();
+    expect(first.request.body.playlistId).toBeNull();
+    first.flush({id: 'p1', url: 'https://open.spotify.com/playlist/p1'});
+
+    component.remove(component.tracks()[0]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Update in Spotify');
+    component.save();
+    const second = saveReq();
+    expect(second.request.body.playlistId).toBe('p1');
+    second.flush({id: 'p1', url: 'https://open.spotify.com/playlist/p1'});
+
+    component.generate();
+    suggestReq().flush({name: 'Other', detected: [], tracks: [suggested('7')]});
+    component.save();
+    expect(saveReq().request.body.playlistId).toBeNull();
+  });
+
+  it('fills the empty playlist when adding the songs failed', () => {
+    component.save();
+    saveReq().flush({code: 'PLAYLIST_INCOMPLETE', playlistId: 'p1'}, {status: 502, statusText: 'Bad Gateway'});
+    expect(component.error()?.text).toContain('Save again');
+
+    component.save();
+    expect(saveReq().request.body.playlistId).toBe('p1');
+  });
+
   it('creates the playlist in Spotify and explains a missing permission', () => {
     component.save();
     const first = backend.expectOne(r => r.url.endsWith('/playlist-prompt/playlists'));

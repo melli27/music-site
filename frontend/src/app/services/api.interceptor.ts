@@ -2,6 +2,7 @@ import {HttpErrorResponse, HttpInterceptorFn} from '@angular/common/http';
 import {inject} from '@angular/core';
 import {Router} from '@angular/router';
 import {catchError, throwError} from 'rxjs';
+import {SessionService} from './session/session.service';
 import {API_URL, XSRF_COOKIE, XSRF_HEADER} from '../config';
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
@@ -30,9 +31,11 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const router = inject(Router);
+  const session = inject(SessionService);
   return next(request).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401) {
+        session.set(false);
         router.navigate(['']);
       }
       return throwError(() => error);

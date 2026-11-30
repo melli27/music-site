@@ -7,15 +7,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.client.RestClientTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpClientErrorException;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -66,6 +72,36 @@ class SpotifyServiceTest {
         RecentTracks result = spotifyService.getRecentTracks("token", 10, 100, 200);
 
         assertThat(result.items().getFirst().playedAt()).isEqualTo("2026-11-26T10:00:00Z");
+        server.verify();
+    }
+
+    @Test
+    void replacingMoreThan100ItemsOverwritesTheFirst100AndAppendsTheRest() {
+        List<String> uris = IntStream.range(0, 150).mapToObj(i -> "spotify:track:" + i).toList();
+        String url = SpotifyService.BASE_URL + "/playlists/p1/items";
+        server.expect(requestTo(url)).andExpect(method(HttpMethod.PUT))
+                .andExpect(jsonPath("$.uris.length()").value(100))
+                .andRespond(withSuccess());
+        server.expect(requestTo(url)).andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.uris.length()").value(50))
+                .andExpect(jsonPath("$.uris[0]").value("spotify:track:100"))
+                .andRespond(withSuccess());
+
+        spotifyService.replacePlaylistItems("token", "p1", uris);
+        server.verify();
+    }
+
+    @Test
+    void updatesDetailsAndRemovesPlaylists() {
+        server.expect(requestTo(SpotifyService.BASE_URL + "/playlists/p1")).andExpect(method(HttpMethod.PUT))
+                .andExpect(jsonPath("$.name").value("New name"))
+                .andRespond(withSuccess());
+        server.expect(requestTo(SpotifyService.BASE_URL + "/me/library?uris=spotify%3Aplaylist%3Ap1"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andRespond(withSuccess());
+
+        spotifyService.updatePlaylistDetails("token", "p1", "New name", "Description");
+        spotifyService.removePlaylist("token", "p1");
         server.verify();
     }
 

@@ -36,10 +36,10 @@ export class MainComponent implements OnInit {
   readonly recentCount = MainComponent.RECENT_COUNT;
   readonly colors = COVER_COLORS;
   readonly imageUrl = imageUrl;
-  readonly lastLogin = new Date(); // TODO mock until the backend stores the last login
 
   mood: ComparedMood | null = null;
   moodLoading = true;
+  moodError = false;
 
   userName = '';
   avatarUrl: string | null = null;
@@ -155,6 +155,7 @@ export class MainComponent implements OnInit {
       },
       error: (error) => {
         console.error(error);
+        this.moodError = true;
         this.moodLoading = false;
       }
     });

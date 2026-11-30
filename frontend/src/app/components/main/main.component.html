@@ -4,8 +4,6 @@
     <ng-template #initial><span class="avatar big display">{{ userName.charAt(0).toUpperCase() }}</span></ng-template>
     <div>
       <h1 class="display">Welcome back, <span class="accent">{{ userName }}</span></h1>
-      <!-- TODO real last login from backend -->
-      <p class="muted">Last login: {{ lastLogin | date:'longDate' }}</p>
     </div>
   </header>
 
@@ -41,7 +39,8 @@
         <span class="faint">from your last {{ recentCount }} tracks · vs. 6-month average</span>
       </div>
       <p *ngIf="moodLoading" class="muted">Analysing your tracks...</p>
-      <p *ngIf="!moodLoading && !mood" class="muted">Not enough audio data for your recent tracks yet.</p>
+      <p *ngIf="moodError" class="muted">Couldn't load the mood analysis.</p>
+      <p *ngIf="!moodLoading && !moodError && !mood" class="muted">Not enough audio data for your recent tracks yet.</p>
       <div class="mood-body" *ngIf="mood">
         <div class="ring" [style.background]="mood.ring">
           <div><span class="display">{{ mood.index }}</span><span>calm index</span></div>

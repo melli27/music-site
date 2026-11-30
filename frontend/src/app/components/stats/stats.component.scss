@@ -8,6 +8,8 @@
 }
 .title { margin-bottom: 24px; }
 
+.load-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+
 // Top artists
 .artists { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 24px; }
 .artist {
