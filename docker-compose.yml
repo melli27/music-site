@@ -1,11 +1,13 @@
+name: moodify
+
 services:
   postgres:
-    container_name: postgres-sql-music
+    container_name: moodify-postgres
     image: postgres:18 # pinned: major upgrades need a dump/restore
     environment:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: music_site
+      POSTGRES_DB: moodify
     volumes:
       # Postgres 18+ keeps its data below /var/lib/postgresql, so it survives recreating the container
       - postgres:/var/lib/postgresql

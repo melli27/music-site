@@ -1,7 +1,7 @@
 # Used by tests via @ActiveProfiles("test"): in-memory database, dummy credentials, no .env needed.
 spring:
   datasource:
-    url: jdbc:h2:mem:music_site;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:moodify;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
   jpa:

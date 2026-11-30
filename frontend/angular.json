@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "music-site-frontend": {
+    "moodify-frontend": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -17,7 +17,7 @@
         "build": {
           "builder": "@angular-devkit/build-angular:application",
           "options": {
-            "outputPath": "dist/music-site-frontend",
+            "outputPath": "dist/moodify-frontend",
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [
@@ -77,10 +77,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "music-site-frontend:build:production"
+              "buildTarget": "moodify-frontend:build:production"
             },
             "development": {
-              "buildTarget": "music-site-frontend:build:development"
+              "buildTarget": "moodify-frontend:build:development"
             }
           },
           "defaultConfiguration": "development"

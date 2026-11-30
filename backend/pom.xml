@@ -9,9 +9,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.meli</groupId>
-    <artifactId>music-site</artifactId>
+    <artifactId>moodify</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>music-site</name>
+    <name>moodify</name>
     <description>Project for Music Website</description>
     <url/>
     <licenses>

@@ -1,5 +1,5 @@
 {
-  "name": "music-site-backend",
+  "name": "moodify-backend",
   "private": true,
   "scripts": {
     "start": "mvnw spring-boot:run",

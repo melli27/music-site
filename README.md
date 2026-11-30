@@ -1,4 +1,4 @@
-# Music Site
+# moodify
 
 Full-stack music analytics app that connects to Spotify via OAuth2, fetches user listening data, and analyses the mood of your music with audio features from FreqBlog.
 
@@ -23,7 +23,7 @@ Full-stack music analytics app that connects to Spotify via OAuth2, fetches user
 ## Project Structure
 
 ```text
-music-site/
+moodify/
   backend/     Spring Boot API and OAuth2 integration
   frontend/    Angular client
   docker-compose.yml
@@ -83,7 +83,7 @@ The database uses the `DB_USERNAME` and `DB_PASSWORD` values from `.env`:
 
 - Host: localhost
 - Port: 5432
-- Database: music_site
+- Database: moodify
 
 ### 3) Configure Spotify OAuth
 
